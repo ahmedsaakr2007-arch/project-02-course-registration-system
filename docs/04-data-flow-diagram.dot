@@ -1,0 +1,45 @@
+
+digraph dfd {
+  rankdir=LR; nodesep=0.45; ranksep=1.2; bgcolor="white";
+  node [fontname="DejaVu Sans", fontsize=10];
+  edge [fontname="DejaVu Sans", fontsize=8, color="#54657a"];
+
+  e1 [label="E1 Student", shape=box, style="filled", fillcolor="#e8f1fb", color="#2c3e50"];
+  e2 [label="E2 Registrar", shape=box, style="filled", fillcolor="#e8f1fb", color="#2c3e50"];
+  e3 [label="E3 Instructor", shape=box, style="filled", fillcolor="#e8f1fb", color="#2c3e50"];
+
+  p1 [label="P1
+Manage
+catalog", shape=circle, style="filled", fillcolor="#fff8e1", color="#b7791f", width=1.5];
+  p2 [label="P2
+Enroll /
+drop", shape=circle, style="filled", fillcolor="#fff8e1", color="#b7791f", width=1.5];
+  p3 [label="P3
+Record
+grades", shape=circle, style="filled", fillcolor="#fff8e1", color="#b7791f", width=1.4];
+  p4 [label="P4
+Produce
+transcripts", shape=circle, style="filled", fillcolor="#fff8e1", color="#b7791f", width=1.5];
+
+  d1 [label="D1 Students", shape=cylinder, style="filled", fillcolor="#eafaf1", color="#1e8449"];
+  d2 [label="D2 Enrollments", shape=cylinder, style="filled", fillcolor="#eafaf1", color="#1e8449"];
+  d3 [label="D3 Courses", shape=cylinder, style="filled", fillcolor="#eafaf1", color="#1e8449"];
+
+  {rank=same; e1; e2; e3;}
+  {rank=same; p1; p2; p3; p4;}
+  {rank=same; d1; d2; d3;}
+
+  e1 -> p2 [label="enroll request"];
+  e1 -> p4 [label="transcript request", constraint=false];
+  e2 -> p1 [label="course data"];
+  e3 -> p3 [label="grades"];
+  p1 -> d3 [label="save course"];
+  p2 -> d1 [label="student info"];
+  p2 -> d2 [label="new enrollment"];
+  p3 -> d2 [label="grade"];
+  d2 -> p4 [label="grades", constraint=false];
+  d1 -> p4 [label="student record", constraint=false];
+  d3 -> p2 [label="capacity, prereq", constraint=false];
+  p4 -> e1 [label="transcript", constraint=false];
+  p4 -> e2 [label="CSV report", constraint=false];
+}

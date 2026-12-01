@@ -1,0 +1,220 @@
+"""Data tier: every SQL statement of CourseGate lives here.
+
+The logic tier and the UI tier never write SQL themselves.
+"""
+
+from __future__ import annotations
+
+import os
+import sqlite3
+import sys
+
+if getattr(sys, "frozen", False):
+    # Packaged exe (PyInstaller): read bundled files from its temp folder,
+    # keep the database next to the exe so it survives restarts.
+    _RESOURCE_DIR = getattr(sys, "_MEIPASS")
+    _RUN_DIR = os.path.dirname(sys.executable)
+else:
+    _RESOURCE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    _RUN_DIR = _RESOURCE_DIR
+
+BASE_DIR = _RESOURCE_DIR
+SCHEMA_PATH = os.path.join(_RESOURCE_DIR, "data", "schema.sql")
+DEFAULT_DB = os.environ.get("APP_DB") or os.path.join(_RUN_DIR, "uniportal.db")
+
+
+class Database:
+    def __init__(self, path: str | None = None):
+        self.path = path or DEFAULT_DB
+        self._conn: sqlite3.Connection | None = None
+
+    # ------------------------------------------------------------------ setup
+    def connect(self) -> sqlite3.Connection:
+        if self._conn is None:
+            self._conn = sqlite3.connect(self.path, check_same_thread=False)
+            self._conn.row_factory = sqlite3.Row
+            self._conn.execute("PRAGMA foreign_keys = ON")
+        return self._conn
+
+    def close(self) -> None:
+        if self._conn is not None:
+            self._conn.close()
+            self._conn = None
+
+    def init_schema(self) -> None:
+        with open(SCHEMA_PATH, encoding="utf-8") as fh:
+            self.connect().executescript(fh.read())
+        self.connect().commit()
+
+    def reset(self) -> None:
+        self.init_schema()
+
+    # --------------------------------------------------------------- students
+    def add_student(self, name: str, year: int) -> int:
+        cur = self.connect().execute(
+            "INSERT INTO students (name, year) VALUES (?,?)", (name, year))
+        self.connect().commit()
+        return int(cur.lastrowid or 0)
+
+    def get_student(self, student_id: int) -> sqlite3.Row | None:
+        return self.connect().execute(
+            "SELECT * FROM students WHERE id = ?", (student_id,)).fetchone()
+
+    def list_students(self) -> list[sqlite3.Row]:
+        return self.connect().execute("SELECT * FROM students ORDER BY name").fetchall()
+
+    def find_student(self, text: str) -> list[sqlite3.Row]:
+        like = f"%{text.strip()}%"
+        return self.connect().execute(
+            "SELECT * FROM students WHERE name LIKE ? OR CAST(id AS TEXT) = ? ORDER BY name",
+            (like, text.strip())).fetchall()
+
+    def set_student_gpa(self, student_id: int, gpa: float) -> None:
+        self.connect().execute("UPDATE students SET gpa = ? WHERE id = ?", (gpa, student_id))
+        self.connect().commit()
+
+    def delete_student(self, student_id: int) -> None:
+        self.connect().execute("DELETE FROM students WHERE id = ?", (student_id,))
+        self.connect().commit()
+
+    # ---------------------------------------------------------------- courses
+    def add_course(self, code: str, title: str, credits: int, capacity: int,
+                   prereq_code: str | None, level: int, day: str,
+                   start_time: str, end_time: str) -> str:
+        self.connect().execute(
+            "INSERT INTO courses (code, title, credits, capacity, prereq_code, level, "
+            "day, start_time, end_time) VALUES (?,?,?,?,?,?,?,?,?)",
+            (code, title, credits, capacity, prereq_code, level, day, start_time, end_time))
+        self.connect().commit()
+        return code
+
+    def get_course(self, code: str) -> sqlite3.Row | None:
+        return self.connect().execute(
+            "SELECT * FROM courses WHERE code = ?", (code,)).fetchone()
+
+    def list_courses(self) -> list[sqlite3.Row]:
+        return self.connect().execute(
+            "SELECT * FROM courses ORDER BY code").fetchall()
+
+    def search_courses(self, text: str, level: int | None = None) -> list[sqlite3.Row]:
+        like = f"%{(text or '').strip()}%"
+        sql = ("SELECT * FROM courses WHERE (code LIKE ? OR title LIKE ?) ")
+        params: list = [like, like]
+        if level is not None:
+            sql += "AND level = ? "
+            params.append(level)
+        sql += "ORDER BY code"
+        return self.connect().execute(sql, params).fetchall()
+
+    def update_capacity(self, code: str, capacity: int) -> None:
+        self.connect().execute(
+            "UPDATE courses SET capacity = ? WHERE code = ?", (capacity, code))
+        self.connect().commit()
+
+    def delete_course(self, code: str) -> None:
+        self.connect().execute("DELETE FROM courses WHERE code = ?", (code,))
+        self.connect().commit()
+
+    # -------------------------------------------------------------- semesters
+    def add_semester(self, code: str, start_date: str) -> None:
+        self.connect().execute(
+            "INSERT OR REPLACE INTO semesters (code, start_date) VALUES (?,?)",
+            (code, start_date))
+        self.connect().commit()
+
+    def get_semester(self, code: str) -> sqlite3.Row | None:
+        return self.connect().execute(
+            "SELECT * FROM semesters WHERE code = ?", (code,)).fetchone()
+
+    def list_semesters(self) -> list[sqlite3.Row]:
+        return self.connect().execute(
+            "SELECT * FROM semesters ORDER BY start_date DESC").fetchall()
+
+    # ------------------------------------------------------------- enrollments
+    def count_enrolled(self, course_code: str, semester: str) -> int:
+        row = self.connect().execute(
+            "SELECT COUNT(*) AS n FROM enrollments WHERE course_code = ? "
+            "AND semester = ? AND status IN ('active', 'completed')",
+            (course_code, semester)).fetchone()
+        return int(row["n"])
+
+    def enroll(self, student_id: int, course_code: str, semester: str,
+               status: str = "active") -> int:
+        cur = self.connect().execute(
+            "INSERT INTO enrollments (student_id, course_code, semester, status) "
+            "VALUES (?,?,?,?)", (student_id, course_code, semester, status))
+        self.connect().commit()
+        return int(cur.lastrowid or 0)
+
+    def get_enrollment(self, enrollment_id: int) -> sqlite3.Row | None:
+        return self.connect().execute(
+            "SELECT * FROM enrollments WHERE id = ?", (enrollment_id,)).fetchone()
+
+    def set_enrollment_status(self, enrollment_id: int, status: str) -> None:
+        self.connect().execute(
+            "UPDATE enrollments SET status = ? WHERE id = ?", (status, enrollment_id))
+        self.connect().commit()
+
+    def set_grade(self, enrollment_id: int, grade: str) -> None:
+        self.connect().execute(
+            "UPDATE enrollments SET grade = ?, status = 'completed' WHERE id = ?",
+            (grade, enrollment_id))
+        self.connect().commit()
+
+    def active_enrollments(self, student_id: int, semester: str) -> list[sqlite3.Row]:
+        return self.connect().execute(
+            "SELECT e.*, c.title, c.credits, c.day, c.start_time, c.end_time, "
+            "       c.prereq_code, c.level "
+            "FROM enrollments e JOIN courses c ON c.code = e.course_code "
+            "WHERE e.student_id = ? AND e.semester = ? AND e.status = 'active' "
+            "ORDER BY c.code", (student_id, semester)).fetchall()
+
+    def student_course_in_semester(self, student_id: int, course_code: str,
+                                   semester: str) -> sqlite3.Row | None:
+        return self.connect().execute(
+            "SELECT * FROM enrollments WHERE student_id = ? AND course_code = ? "
+            "AND semester = ? AND status <> 'dropped'",
+            (student_id, course_code, semester)).fetchone()
+
+    def semester_credits(self, student_id: int, semester: str) -> int:
+        row = self.connect().execute(
+            "SELECT COALESCE(SUM(c.credits), 0) AS total FROM enrollments e "
+            "JOIN courses c ON c.code = e.course_code "
+            "WHERE e.student_id = ? AND e.semester = ? AND e.status IN ('active','completed')",
+            (student_id, semester)).fetchone()
+        return int(row["total"])
+
+    def passed_courses(self, student_id: int) -> list[str]:
+        rows = self.connect().execute(
+            "SELECT DISTINCT course_code FROM enrollments "
+            "WHERE student_id = ? AND grade IS NOT NULL AND grade <> 'F'",
+            (student_id,)).fetchall()
+        return [r["course_code"] for r in rows]
+
+    def transcript(self, student_id: int) -> list[sqlite3.Row]:
+        return self.connect().execute(
+            "SELECT e.semester, e.course_code, c.title, c.credits, e.grade, e.status "
+            "FROM enrollments e JOIN courses c ON c.code = e.course_code "
+            "WHERE e.student_id = ? AND e.status IN ('completed', 'active') "
+            "ORDER BY e.semester, e.course_code", (student_id,)).fetchall()
+
+    def graded_rows(self, student_id: int) -> list[sqlite3.Row]:
+        return self.connect().execute(
+            "SELECT c.credits, e.grade FROM enrollments e "
+            "JOIN courses c ON c.code = e.course_code "
+            "WHERE e.student_id = ? AND e.grade IS NOT NULL",
+            (student_id,)).fetchall()
+
+    def seats_report(self, semester: str) -> list[sqlite3.Row]:
+        return self.connect().execute(
+            "SELECT c.code, c.title, c.credits, c.capacity, c.level, c.prereq_code, "
+            "  (SELECT COUNT(*) FROM enrollments e WHERE e.course_code = c.code "
+            "   AND e.semester = ? AND e.status IN ('active','completed')) AS enrolled "
+            "FROM courses c ORDER BY c.code", (semester,)).fetchall()
+
+    def timetable(self, student_id: int, semester: str) -> list[sqlite3.Row]:
+        return self.connect().execute(
+            "SELECT c.code, c.title, c.day, c.start_time, c.end_time "
+            "FROM enrollments e JOIN courses c ON c.code = e.course_code "
+            "WHERE e.student_id = ? AND e.semester = ? AND e.status = 'active' "
+            "ORDER BY c.day, c.start_time", (student_id, semester)).fetchall()

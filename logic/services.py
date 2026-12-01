@@ -18,9 +18,9 @@ from .exceptions import ValidationError
 from .models import (Course, Enrollment, GRADE_POINTS, GRADES, Student,
                      to_minutes)
 
-MAX_CREDITS = 18            # R3
-FULL_TIME_CREDITS = 12      # R6
-DROP_DEADLINE_WEEK = 3      # R5
+MAX_CREDITS = 18
+FULL_TIME_CREDITS = 12
+DROP_DEADLINE_WEEK = 3
 DAY_COLUMNS = ("Sun", "Mon", "Tue", "Wed", "Thu")
 
 
@@ -28,7 +28,6 @@ class RegistrationService:
     def __init__(self, db: Database):
         self.db = db
 
-    # --------------------------------------------------------------- students
     def add_student(self, name: str, year: int) -> Student:
         student = Student(0, (name or "").strip(), int(year) if year else 0)
         student.validate()
@@ -47,7 +46,6 @@ class RegistrationService:
     def find_student(self, text: str) -> list[Student]:
         return [Student.from_row(r) for r in self.db.find_student(text or "")]
 
-    # ---------------------------------------------------------------- courses
     def add_course(self, code: str, title: str, credits: int, capacity: int,
                    level: int, day: str, start_time: str, end_time: str,
                    prereq_code: str | None = None) -> Course:
@@ -104,7 +102,6 @@ class RegistrationService:
         course.capacity = capacity
         return course
 
-    # -------------------------------------------------------------- semesters
     def add_semester(self, code: str, start_date: str) -> None:
         try:
             datetime.strptime(start_date, "%Y-%m-%d")
@@ -132,7 +129,6 @@ class RegistrationService:
         start = datetime.strptime(self.semester(semester)["start_date"], "%Y-%m-%d").date()
         return max(1, (today - start).days // 7 + 1)
 
-    # -------------------------------------------------------------- enrolling
     def check_capacity(self, course: Course, semester: str) -> None:
         """R1: reject enrollment when the course is full."""
         enrolled = self.db.count_enrolled(course.code, semester)
@@ -171,10 +167,10 @@ class RegistrationService:
 
         if self.db.student_course_in_semester(student_id, course.code, semester):
             raise ValidationError("Already enrolled", "R4")
-        self.check_capacity(course, semester)      # R1
-        self.check_prereq(student_id, course)      # R2
-        self.check_credits(student_id, course, semester)   # R3
-        self.check_clash(student_id, course, semester)     # R7
+        self.check_capacity(course, semester)
+        self.check_prereq(student_id, course)
+        self.check_credits(student_id, course, semester)
+        self.check_clash(student_id, course, semester)
 
         enrollment = Enrollment(0, student_id, course.code, semester)
         enrollment.validate()
@@ -197,19 +193,18 @@ class RegistrationService:
             raise ValidationError("That course is not active", "R5")
 
         week = self.week_number(enrollment.semester, today)
-        if week >= DROP_DEADLINE_WEEK:                     # R5
+        if week >= DROP_DEADLINE_WEEK:
             raise ValidationError("Drop deadline passed", "R5")
 
         course = self.course(enrollment.course_code)
         current = self.db.semester_credits(enrollment.student_id, enrollment.semester)
         if current >= FULL_TIME_CREDITS and current - course.credits < FULL_TIME_CREDITS:
-            raise ValidationError("Below full-time load", "R6")   # R6
+            raise ValidationError("Below full-time load", "R6")
 
         self.db.set_enrollment_status(enrollment_id, "dropped")
         enrollment.status = "dropped"
         return enrollment
 
-    # ----------------------------------------------------------------- grades
     def record_grade(self, enrollment_id: int, grade: str) -> Enrollment:
         row = self.db.get_enrollment(enrollment_id)
         if row is None:
@@ -236,7 +231,6 @@ class RegistrationService:
         self.db.set_student_gpa(student_id, value)
         return value
 
-    # ------------------------------------------------------------- transcript
     def transcript(self, student_id: int) -> dict:
         rows = [dict(r) for r in self.db.transcript(student_id)]
         graded = [r for r in rows if r["grade"]]
@@ -290,7 +284,6 @@ class RegistrationService:
                                  row["prereq_code"] or ""])
         return path
 
-    # -------------------------------------------------------------- timetable
     def timetable(self, student_id: int, semester: str) -> dict:
         """Week grid: rows are days, columns are the 9-11, 11-13, 14-16 blocks."""
         blocks = [(9, 11), (11, 13), (14, 16)]

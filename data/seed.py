@@ -30,7 +30,6 @@ INSTRUCTORS = [
     ("Dr. Salma Ezzat", "Lecturer", "English", "D-012"),
     ("Dr. Wael Ramzy", "Assistant Professor", "Business", "D-120"),
 ]
-# code, title, credits, capacity, level, day, start, end, prereq, instructor index, room, description
 COURSES = [
     ("CS101", "Intro to Programming", 3, 40, 100, "Sun", "09:00", "10:30", None, 0, "L-101", "Python from zero: variables, loops, functions and small projects."),
     ("CS150", "Discrete Structures", 3, 40, 100, "Wed", "09:00", "10:30", None, 2, "L-104", "Logic, sets, proofs, graphs and counting."),
@@ -86,7 +85,6 @@ def seed(db_path: str | None = None) -> Database:
                                   "Computer Science" if index % 5 else "Business Informatics", ids[index % 3])
         students.append((student, year))
 
-    # ------------------------------------------------ past semesters, graded
     plan = {1: [], 2: [("2025-Fall", ["CS101", "MA101", "EN101", "PH110"])],
             3: [("2025-Fall", ["CS101", "MA101", "EN101"]), ("2026-Spring", ["CS201", "CS220", "MA201", "BA110"])],
             4: [("2025-Fall", ["CS101", "MA101", "PH110"]), ("2026-Spring", ["CS201", "CS220", "EN101", "BA110"])]}
@@ -96,14 +94,12 @@ def seed(db_path: str | None = None) -> Database:
                 grade = rnd.choice(GRADE_POOL)
                 eid = db.enroll(student.id, code, term, status="active")
                 core.record_grade(eid, grade)
-    # a few seniors finished a third-level course so level-400 prerequisites can be met
     for student, year in students:
         if year == 4 and student.id % 2 == 0:
             for code in ("CS305", "CS310"):
                 if code not in db.passed_courses(student.id):
                     core.record_grade(db.enroll(student.id, code, "2026-Spring", status="active"), rnd.choice(["A-", "B+", "B", "C+"]))
 
-    # ------------------------------------------------------ current semester
     wanted = {1: ["CS101", "CS150", "MA101", "EN101", "PH110"], 2: ["CS201", "CS220", "CS240", "MA201", "BA110", "PH210"],
               3: ["CS305", "CS310", "CS330", "EN201", "BA220", "CS240", "MA201"], 4: ["CS399", "CS420", "CS330", "CS305", "BA220"]}
     for student, year in students:
@@ -118,7 +114,6 @@ def seed(db_path: str | None = None) -> Database:
                 taken += 1
             except ValidationError:
                 continue
-    # one course is full, with people waiting
     for student, year in students:
         if year == 4:
             try:
@@ -133,7 +128,6 @@ def seed(db_path: str | None = None) -> Database:
                 continue
     hub.set_hold(students[5][0].id, "Unpaid tuition balance. Visit the bursar.")
 
-    # ------------------------------------ assignments, submissions, scores
     kinds = [("Homework 1", "homework", 5, 100, 10), ("Quiz 1", "quiz", 8, 20, 15), ("Homework 2", "homework", 4, 100, 10),
              ("Midterm exam", "exam", -2, 100, 30), ("Project proposal", "project", -9, 50, 15), ("Lab report", "homework", -14, 100, 10)]
     for code, *_ in COURSES:
@@ -145,7 +139,7 @@ def seed(db_path: str | None = None) -> Database:
             due = (today + timedelta(days=offset)).isoformat()
             before = len(store.notifications(enrolled[0], 200))
             aid = store.add_assignment(code, current, title, kind, due, points, weight)
-            if offset < 0:                                   # already due: most students submitted, most got scores
+            if offset < 0:
                 for sid in enrolled:
                     if rnd.random() < 0.88:
                         store.add_submission(aid, sid, rnd.random() < 0.12)

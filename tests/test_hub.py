@@ -46,7 +46,6 @@ class HubTestCase(unittest.TestCase):
         self.hub.enroll(self.a.id, "CS101")
         self.hub.enroll(self.b.id, "CS101")
 
-    # R9
     def test_waiting_list_only_for_full_course_and_promotes_in_order(self):
         with self.assertRaises(ValidationError) as ctx:
             self.hub.join_waitlist(self.c.id, "CS101")
@@ -69,7 +68,6 @@ class HubTestCase(unittest.TestCase):
         result = self.hub.update_capacity("CS101", 3)
         self.assertEqual(result["promoted"], ["Mona Samir"])
 
-    # R10
     def test_submit_needs_enrollment_and_only_once_and_marks_late(self):
         self.hub.enroll(self.a.id, "CS101")
         aid = self.hub.add_assignment("CS101", "Homework 1", "homework", (date.today() - timedelta(days=1)).isoformat(), 100, 10)["id"]
@@ -80,12 +78,11 @@ class HubTestCase(unittest.TestCase):
         with self.assertRaises(ValidationError):
             self.hub.submit(self.a.id, aid)
 
-    # R11
     def test_score_range_and_notification(self):
         self.hub.enroll(self.a.id, "CS101")
         aid = self.hub.add_assignment("CS101", "Quiz", "quiz", (date.today() + timedelta(days=2)).isoformat(), 20, 10)["id"]
         with self.assertRaises(ValidationError):
-            self.hub.score(aid, self.a.id, 10)            # nothing submitted yet
+            self.hub.score(aid, self.a.id, 10)
         self.hub.submit(self.a.id, aid)
         for bad in (-1, 21, "abc"):
             with self.assertRaises(ValidationError):
@@ -94,7 +91,6 @@ class HubTestCase(unittest.TestCase):
         self.assertEqual(self.hub.grades(self.a.id)["current"][0]["percent"], 87.5)
         self.assertTrue(any(n["kind"] == "grade" for n in self.hub.notifications(self.a.id)["items"]))
 
-    # R12
     def test_announcement_needs_title_and_reaches_everyone(self):
         with self.assertRaises(ValidationError):
             self.hub.announce("", "text")
@@ -102,7 +98,6 @@ class HubTestCase(unittest.TestCase):
         for student in (self.a, self.d):
             self.assertTrue(any(n["title"] == "Exam week" for n in self.hub.notifications(student.id)["items"]))
 
-    # R13
     def test_hold_blocks_registration_until_lifted(self):
         self.hub.set_hold(self.a.id, "Unpaid fees")
         with self.assertRaises(ValidationError) as ctx:

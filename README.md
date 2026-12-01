@@ -1,4 +1,12 @@
+# CourseGate - University Course Registration
 
+Python app for course registration: course catalog, enroll and drop with prerequisite and credit checks, GPA.
+
+## Run
+
+    python app.py
+
+Demo data is created on first run. All names and records in the demo data are made up.
 
 ---
 

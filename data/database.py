@@ -10,8 +10,6 @@ import sqlite3
 import sys
 
 if getattr(sys, "frozen", False):
-    # Packaged exe (PyInstaller): read bundled files from its temp folder,
-    # keep the database next to the exe so it survives restarts.
     _RESOURCE_DIR = getattr(sys, "_MEIPASS")
     _RUN_DIR = os.path.dirname(sys.executable)
 else:
@@ -28,7 +26,6 @@ class Database:
         self.path = path or DEFAULT_DB
         self._conn: sqlite3.Connection | None = None
 
-    # ------------------------------------------------------------------ setup
     def connect(self) -> sqlite3.Connection:
         if self._conn is None:
             self._conn = sqlite3.connect(self.path, check_same_thread=False)
@@ -49,7 +46,6 @@ class Database:
     def reset(self) -> None:
         self.init_schema()
 
-    # --------------------------------------------------------------- students
     def add_student(self, name: str, year: int) -> int:
         cur = self.connect().execute(
             "INSERT INTO students (name, year) VALUES (?,?)", (name, year))
@@ -77,7 +73,6 @@ class Database:
         self.connect().execute("DELETE FROM students WHERE id = ?", (student_id,))
         self.connect().commit()
 
-    # ---------------------------------------------------------------- courses
     def add_course(self, code: str, title: str, credits: int, capacity: int,
                    prereq_code: str | None, level: int, day: str,
                    start_time: str, end_time: str) -> str:
@@ -115,7 +110,6 @@ class Database:
         self.connect().execute("DELETE FROM courses WHERE code = ?", (code,))
         self.connect().commit()
 
-    # -------------------------------------------------------------- semesters
     def add_semester(self, code: str, start_date: str) -> None:
         self.connect().execute(
             "INSERT OR REPLACE INTO semesters (code, start_date) VALUES (?,?)",
@@ -130,7 +124,6 @@ class Database:
         return self.connect().execute(
             "SELECT * FROM semesters ORDER BY start_date DESC").fetchall()
 
-    # ------------------------------------------------------------- enrollments
     def count_enrolled(self, course_code: str, semester: str) -> int:
         row = self.connect().execute(
             "SELECT COUNT(*) AS n FROM enrollments WHERE course_code = ? "

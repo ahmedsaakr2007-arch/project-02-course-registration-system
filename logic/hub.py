@@ -39,7 +39,6 @@ class PortalHub:
         self.core = RegistrationService(db)
         self.store = ExtraStore(db)
 
-    # -------------------------------------------------------------- lookups
     @property
     def semester(self) -> str:
         return self.core.current_semester_code()
@@ -54,7 +53,6 @@ class PortalHub:
     def instructors(self) -> list[dict]:
         return self.store.instructors()
 
-    # ---------------------------------------------------------------- catalog
     def catalog(self, student_id: int | None, text: str = "", level: int | None = None) -> list[dict]:
         sem = self.semester
         rows = self.core.search_courses(text, level)
@@ -101,10 +99,9 @@ class PortalHub:
             (info["code"], sem)).fetchall()]
         return info
 
-    # --------------------------------------------------------------- enrolling
     def _eligible(self, student_id: int, code: str, sem: str, check_capacity: bool = True) -> None:
         student = self.student(student_id)
-        if student["hold"]:                                            # R13
+        if student["hold"]:
             raise ValidationError(f"Registration hold: {student['hold']}", "R13")
         course = self.core.course(code)
         if self.db.student_course_in_semester(student_id, course.code, sem):
@@ -172,7 +169,6 @@ class PortalHub:
     def leave_waitlist(self, student_id: int, code: str) -> None:
         self.store.remove_waitlist(int(student_id), code.strip().upper(), self.semester)
 
-    # --------------------------------------------------------------- timetable
     def timetable(self, student_id: int, month: str | None = None) -> dict:
         sem = self.semester
         sessions = [dict(r) for r in self.db.timetable(int(student_id), sem)]
@@ -188,7 +184,6 @@ class PortalHub:
         return {"sessions": sessions, "events": events, "deadlines": deadlines,
                 "load": self.core.load(int(student_id), sem)}
 
-    # ------------------------------------------------------------------ grades
     def grades(self, student_id: int) -> dict:
         sem = self.semester
         transcript = self.core.transcript(int(student_id))
@@ -213,7 +208,6 @@ class PortalHub:
         return [{"title": f"{w['course_code']} - {w['title']}", "score": round(w["score"] / w["max_points"] * 10, 1),
                  "percent": round(w["score"] / w["max_points"] * 100), "kind": w["kind"]} for w in rows[:limit]]
 
-    # ---------------------------------------------------------------- progress
     def progress(self, student_id: int) -> dict:
         student = self.student(student_id)
         rows = [r for r in self.core.transcript(int(student_id))["rows"] if r["grade"] and r["grade"] != "F"]
@@ -233,7 +227,6 @@ class PortalHub:
         return {"earned": earned, "required": required, "percent": round(earned / required * 100, 1), "levels": levels,
                 "trend": trend, "passed": sorted(passed), "next": nxt, "year": student["year"], "gpa": self.core.gpa(int(student_id))}
 
-    # ------------------------------------------------------------ assignments
     def assignments(self, student_id: int) -> list[dict]:
         today = date.today().isoformat()
         out = self.store.assignments_for_student(int(student_id), self.semester)
@@ -295,7 +288,6 @@ class PortalHub:
             self.store.notify(row["student_id"], "deadline", f"New {kind}: {title.strip()}", f"Due {due} in {course.code}.")
         return {"id": aid}
 
-    # ---------------------------------------------------------- notifications
     def notifications(self, student_id: int) -> dict:
         items = self.store.notifications(int(student_id))
         return {"items": items, "unread": self.store.unread(int(student_id))}
@@ -314,7 +306,6 @@ class PortalHub:
         codes = [r["course_code"] for r in self.db.active_enrollments(int(student_id), self.semester)]
         return self.store.resources(codes)
 
-    # --------------------------------------------------------------- registrar
     def set_hold(self, student_id: int, reason: str | None) -> dict:
         self.core.student(int(student_id))
         reason = (reason or "").strip() or None
@@ -355,7 +346,7 @@ class PortalHub:
     def update_capacity(self, code: str, capacity) -> dict:
         course = self.core.update_capacity(code, _num(capacity))
         promoted = []
-        while True:                                         # new seats go to the waiting list (R9)
+        while True:
             name = self._promote(course.code, self.semester)
             if not name:
                 break
@@ -369,7 +360,6 @@ class PortalHub:
         self.store.notify(student.id, "general", "Welcome to UniPortal", "Browse the catalog and register for your courses.")
         return {"id": student.id}
 
-    # ------------------------------------------------------------------ views
     def dashboard(self, student_id: int) -> dict:
         sem = self.semester
         student = self.student(student_id)

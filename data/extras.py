@@ -28,7 +28,6 @@ class ExtraStore:
         self.conn.commit()
         return int(cur.lastrowid or 0)
 
-    # ---------------------------------------------------------- instructors
     def add_instructor(self, name: str, title: str, dept: str, email: str, office: str) -> int:
         return self._run("INSERT INTO instructors (name, title, dept, email, office) VALUES (?,?,?,?,?)",
                          (name, title, dept, email, office))
@@ -42,7 +41,6 @@ class ExtraStore:
         row = self.conn.execute("SELECT * FROM instructors WHERE id = ?", (instructor_id,)).fetchone()
         return dict(row) if row else None
 
-    # --------------------------------------------------------- course meta
     def set_course_meta(self, code: str, instructor_id: int | None, room: str, description: str) -> None:
         self._run("UPDATE courses SET instructor_id = ?, room = ?, description = ? WHERE code = ?",
                   (instructor_id, room, description, code))
@@ -58,7 +56,6 @@ class ExtraStore:
             "SELECT c.*, i.name AS instructor FROM courses c LEFT JOIN instructors i ON i.id = c.instructor_id "
             "ORDER BY c.code"))
 
-    # ------------------------------------------------------------- students
     def set_student_profile(self, student_id: int, email: str, major: str, advisor_id: int | None) -> None:
         self._run("UPDATE students SET email = ?, major = ?, advisor_id = ? WHERE id = ?",
                   (email, major, advisor_id, student_id))
@@ -85,7 +82,6 @@ class ExtraStore:
                                    (mine["gpa"] if mine else 0,)).fetchone()["n"]
         return int(better), int(total)
 
-    # ------------------------------------------------------------- waitlist
     def add_waitlist(self, student_id: int, code: str, semester: str) -> int:
         return self._run("INSERT INTO waitlist (student_id, course_code, semester) VALUES (?,?,?)",
                          (student_id, code, semester))
@@ -115,7 +111,6 @@ class ExtraStore:
                                  (semester,)).fetchall()
         return {r["course_code"]: int(r["n"]) for r in rows}
 
-    # ---------------------------------------------------------- assignments
     def add_assignment(self, code: str, semester: str, title: str, kind: str, due: str, max_points: int, weight: int) -> int:
         return self._run("INSERT INTO assignments (course_code, semester, title, kind, due_date, max_points, weight) "
                          "VALUES (?,?,?,?,?,?,?)", (code, semester, title, kind, due, max_points, weight))
@@ -158,7 +153,6 @@ class ExtraStore:
             "SELECT s.*, st.name FROM submissions s JOIN students st ON st.id = s.student_id "
             "WHERE s.assignment_id = ? ORDER BY st.name", (assignment_id,)))
 
-    # -------------------------------------------------------- notifications
     def notify(self, student_id: int | None, kind: str, title: str, body: str = "") -> int:
         return self._run("INSERT INTO notifications (student_id, kind, title, body) VALUES (?,?,?,?)",
                          (student_id, kind, title, body))
@@ -182,7 +176,6 @@ class ExtraStore:
         return _rows(self.conn.execute(
             "SELECT * FROM notifications WHERE student_id IS NULL ORDER BY created_at DESC, id DESC LIMIT ?", (limit,)))
 
-    # ------------------------------------------------------ events/resources
     def add_event(self, title: str, day: str, kind: str) -> int:
         return self._run("INSERT INTO events (title, day, kind) VALUES (?,?,?)", (title, day, kind))
 
@@ -200,7 +193,6 @@ class ExtraStore:
             f"SELECT r.*, c.title AS course_title FROM resources r JOIN courses c ON c.code = r.course_code "
             f"WHERE r.course_code IN ({marks}) ORDER BY r.course_code, r.id", tuple(codes)))
 
-    # -------------------------------------------------------------- reports
     def grade_distribution(self) -> list[dict]:
         return _rows(self.conn.execute("SELECT grade AS label, COUNT(*) AS value FROM enrollments "
                                        "WHERE grade IS NOT NULL GROUP BY grade"))

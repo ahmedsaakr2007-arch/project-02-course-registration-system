@@ -10,7 +10,7 @@
   var DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu'];
   var DAY_NAMES = {Sun: 'Sunday', Mon: 'Monday', Tue: 'Tuesday', Wed: 'Wednesday', Thu: 'Thursday'};
   var GRADES = ['A', 'A-', 'B+', 'B', 'B-', 'C+', 'C', 'C-', 'D', 'F'];
-  var state = {month: K.today().slice(0, 7), level: '', q: '', tab: {}};
+  var state = {month: K.today().slice(0, 7), level: '', dept: '', q: '', tab: {}};
 
   function session() { try { return JSON.parse(localStorage.getItem(SKEY) || 'null'); } catch (e) { return null; } }
   function setSession(s) { if (s) localStorage.setItem(SKEY, JSON.stringify(s)); else localStorage.removeItem(SKEY); }
@@ -112,7 +112,9 @@
     load('course?code=' + code).then(function (c) {
       var body = h('div', {class: 'stack'},
         h('p', null, c.description), h('div', {class: 'row'}, K.badge(c.credits + ' credits', 'info'), K.badge('Level ' + c.level), K.badge(DAY_NAMES[c.day] + ' ' + c.start_time + '-' + c.end_time), c.room ? K.badge('Room ' + c.room) : null, c.prereq_code ? K.badge('Needs ' + c.prereq_code, 'warn') : null),
-        h('div', {class: 'cell'}, K.avatar(c.instructor || '?', 38), h('div', null, h('b', null, c.instructor || 'To be announced'), h('small', null, c.instructor_title || ''))),
+        h('div', {class: 'row'}, h('span', {class: 'muted'}, 'Department'), h('b', null, c.dept || '-')),
+        h('div', {class: 'cell'}, K.avatar(c.instructor || '?', 38), h('div', null, h('b', null, c.instructor || 'To be announced'),
+          h('small', null, [c.instructor_title, c.instructor_dept ? c.instructor_dept + ' department' : ''].filter(Boolean).join(' - ')))),
         h('div', null, h('div', {class: 'row between'}, h('b', null, 'Seats'), h('span', null, c.enrolled + ' / ' + c.capacity)), h('div', {class: 'seatbar'}, h('i', {class: c.enrolled >= c.capacity ? 'full' : '', style: {width: K.pct(c.enrolled, c.capacity) + '%'}}))),
         c.waitlist.length ? h('p', {class: 'muted'}, c.waitlist.length + ' on the waiting list') : null,
         c.assignments.length ? h('div', null, h('b', null, 'Coursework'), h('div', {class: 'list', style: {marginTop: '8px'}}, c.assignments.map(function (a) { return h('div', {class: 'item'}, h('div', {class: 'grow'}, h('b', null, a.title), h('small', null, a.kind + ' - ' + a.weight + '%')), h('small', null, fmtDate(a.due_date))); }))) : null);
@@ -154,13 +156,14 @@
   /* --------------------------------------------------------------- catalog */
   function pageCatalog(root) {
     var s = session();
-    var q = K.input({type: 'search', placeholder: 'Search code or title', value: state.q, 'aria-label': 'Search'}), lv = K.select([['', 'All levels'], [100, 'Level 100'], [200, 'Level 200'], [300, 'Level 300'], [400, 'Level 400']], state.level);
-    var filt = h('div', {class: 'row'}, h('div', {style: {minWidth: '220px'}}, q), h('div', null, lv));
+    var q = K.input({type: 'search', placeholder: 'Search code or title', value: state.q, 'aria-label': 'Search'}), lv = K.select([['', 'All levels'], [100, 'Level 100'], [200, 'Level 200'], [300, 'Level 300'], [400, 'Level 400']], state.level), dp = K.select([['', 'All departments']], state.dept);
+    var filt = h('div', {class: 'row'}, h('div', {style: {minWidth: '220px'}}, q), h('div', null, lv), h('div', null, dp));
     root.appendChild(title('Courses', 'Register, drop or join a waiting list', filt));
+    load('departments').then(function (list) { list.forEach(function (d) { dp.appendChild(h('option', {value: d}, d)); }); dp.value = state.dept || ''; });
     var box = h('div'); root.appendChild(box);
     function draw() {
-      state.q = q.value; state.level = lv.value; K.loading(box);
-      load('catalog?sid=' + sid() + '&q=' + encodeURIComponent(q.value) + '&level=' + lv.value).then(function (rows) {
+      state.q = q.value; state.level = lv.value; state.dept = dp.value; K.loading(box);
+      load('catalog?sid=' + sid() + '&q=' + encodeURIComponent(q.value) + '&level=' + lv.value + '&dept=' + encodeURIComponent(dp.value)).then(function (rows) {
         K.clear(box);
         if (!rows.length) { box.appendChild(h('p', {class: 'empty'}, 'No course matches')); return; }
         box.appendChild(h('div', {class: 'cat-grid'}, rows.map(function (c) {
@@ -172,7 +175,7 @@
           else if (c.state === 'passed') act.push(K.badge('Completed', 'ok'));
           else act.push(K.badge(c.reason, 'warn'));
           return h('article', {class: 'course ' + hue(c.code)}, h('div', {class: 'top'}, h('b', null, c.code), K.badge(c.credits + ' cr')),
-            h('div', {class: 'body'}, h('h4', null, c.title), h('div', {class: 'meta'}, h('span', null, c.instructor || ''), h('span', null, DAY_NAMES[c.day] + ' ' + c.time), c.room ? h('span', null, c.room) : null),
+            h('div', {class: 'body'}, h('h4', null, c.title), h('div', {class: 'meta'}, h('span', null, c.instructor || ''), c.dept ? h('span', null, c.dept) : null, h('span', null, DAY_NAMES[c.day] + ' ' + c.time), c.room ? h('span', null, c.room) : null),
               h('div', {class: 'seatbar', title: c.seats}, h('i', {class: pct >= 100 ? 'full' : pct >= 85 ? 'hot' : '', style: {width: Math.min(100, pct) + '%'}})),
               h('div', {class: 'row between'}, h('small', {class: 'muted'}, c.seats + ' seats'), c.waiting ? h('small', {class: 'muted'}, c.waiting + ' waiting') : null),
               c.prereq !== '-' ? h('small', {class: 'muted'}, 'Needs ' + c.prereq) : null),
@@ -180,7 +183,7 @@
         })));
       });
     }
-    q.addEventListener('input', function () { clearTimeout(q._t); q._t = setTimeout(draw, 200); }); lv.addEventListener('change', draw); draw();
+    q.addEventListener('input', function () { clearTimeout(q._t); q._t = setTimeout(draw, 200); }); lv.addEventListener('change', draw); dp.addEventListener('change', draw); draw();
     var mine = h('div', {style: {marginTop: '22px'}}); root.appendChild(mine); drawMine(mine);
   }
   function drawMine(box) {
@@ -332,23 +335,32 @@
       A('capacity', {code: c.code, capacity: +n.value}).then(function (r) { m.close(); K.toast(r.promoted.length ? r.promoted.length + ' students moved in from the waiting list' : 'Capacity updated'); K.refresh(); }).catch(K.fail); }, 'check')]);
   }
   function pageCourses(root) {
-    root.appendChild(title('Courses', 'Catalog, seats and timetable of every course', [K.btn('New course', 'primary', courseForm, 'plus'), K.btn('Export CSV', 'ghost', function () { exportCourses(); }, 'download')]));
-    var box = h('div'); root.appendChild(box); K.loading(box);
-    load('catalog?q=').then(function (rows) {
-      K.clear(box);
-      box.appendChild(K.card(null, K.table({cols: [{key: 'code', label: 'Code'}, {key: 'title', label: 'Title'}, {key: 'instructor', label: 'Instructor'}, {key: 'credits', label: 'Credits'}, {key: 'level', label: 'Level'},
-        {key: 'day', label: 'When', render: function (r) { return r.day + ' ' + r.time; }}, {key: 'seats', label: 'Seats', render: function (r) { return K.badge(r.seats, r.full ? 'bad' : 'ok'); }}, {key: 'waiting', label: 'Waiting'},
-        {key: 'x', label: '', noSort: true, render: function (r) { return h('div', {class: 'row'}, K.btn('Open', 'soft sm', function () { courseModal(r.code); }), K.btn('Seats', 'ghost sm', function () { capacityModal({code: r.code, capacity: r.capacity, enrolled: r.enrolled}); })); }}], rows: rows, pageSize: 10, search: true})));
-    });
+    var dp = K.select([['', 'All departments']], '');
+    root.appendChild(title('Courses', 'Catalog, seats and timetable of every course', [h('div', {style: {minWidth: '180px'}}, dp), K.btn('New course', 'primary', courseForm, 'plus'), K.btn('Export CSV', 'ghost', function () { exportCourses(); }, 'download')]));
+    var box = h('div'); root.appendChild(box);
+    load('departments').then(function (list) { list.forEach(function (d) { dp.appendChild(h('option', {value: d}, d)); }); });
+    function draw() {
+      K.loading(box);
+      load('catalog?q=&dept=' + encodeURIComponent(dp.value)).then(function (rows) {
+        K.clear(box);
+        box.appendChild(K.card(null, K.table({cols: [{key: 'code', label: 'Code'}, {key: 'title', label: 'Title'}, {key: 'instructor', label: 'Instructor'}, {key: 'dept', label: 'Department'}, {key: 'credits', label: 'Credits'}, {key: 'level', label: 'Level'},
+          {key: 'day', label: 'When', render: function (r) { return r.day + ' ' + r.time; }}, {key: 'seats', label: 'Seats', render: function (r) { return K.badge(r.seats, r.full ? 'bad' : 'ok'); }}, {key: 'waiting', label: 'Waiting'},
+          {key: 'x', label: '', noSort: true, render: function (r) { return h('div', {class: 'row'}, K.btn('Open', 'soft sm', function () { courseModal(r.code); }), K.btn('Seats', 'ghost sm', function () { capacityModal({code: r.code, capacity: r.capacity, enrolled: r.enrolled}); })); }}], rows: rows, pageSize: 10, search: true})));
+      });
+    }
+    dp.addEventListener('change', draw); draw();
   }
   function exportCourses() { load('catalog?q=').then(function (rows) { K.csv('catalog.csv', ['code', 'title', 'credits', 'level', 'seats', 'waiting', 'instructor'], rows.map(function (r) { return [r.code, r.title, r.credits, r.level, r.seats, r.waiting, r.instructor || '']; })); }); }
   function courseForm() {
-    load('instructors').then(function (ins) {
-      var f = {code: K.input({type: 'text', placeholder: 'CS250'}), title: K.input({type: 'text', placeholder: 'Course title'}), credits: K.input({type: 'number', value: 3, min: 1, max: 6}), capacity: K.input({type: 'number', value: 30, min: 1}),
+    Promise.all([load('instructors'), load('departments')]).then(function (res) {
+      var ins = res[0], depts = res[1] || [];
+      var f = {code: K.input({type: 'text', placeholder: 'CS250'}), title: K.input({type: 'text', placeholder: 'Course title'}), dept: K.input({type: 'text', placeholder: 'Computer Science'}), credits: K.input({type: 'number', value: 3, min: 1, max: 6}), capacity: K.input({type: 'number', value: 30, min: 1}),
         level: K.select([[100, '100'], [200, '200'], [300, '300'], [400, '400']], 200), day: K.select(DAYS.map(function (d) { return [d, DAY_NAMES[d]]; }), 'Sun'), start_time: K.input({type: 'time', value: '09:00'}), end_time: K.input({type: 'time', value: '10:30'}),
         prereq_code: K.input({type: 'text', placeholder: 'Optional, e.g. CS101'}), room: K.input({type: 'text', placeholder: 'L-101'}), instructor_id: K.select([[0, 'To be announced']].concat(ins.map(function (i) { return [i.id, i.name]; })), 0), description: K.input({type: 'text', placeholder: 'One line about the course'})};
-      var labels = {code: 'Code', title: 'Title', credits: 'Credits', capacity: 'Capacity', level: 'Level', day: 'Day', start_time: 'Start', end_time: 'End', prereq_code: 'Prerequisite', room: 'Room', instructor_id: 'Instructor', description: 'Description'};
-      var m = K.modal('New course', h('div', {class: 'form-grid'}, Object.keys(f).map(function (k) { return K.field(labels[k], f[k]); })), [K.btn('Cancel', 'ghost', function () { m.close(); }), K.btn('Create course', 'primary', function () {
+      var labels = {code: 'Code', title: 'Title', dept: 'Department', credits: 'Credits', capacity: 'Capacity', level: 'Level', day: 'Day', start_time: 'Start', end_time: 'End', prereq_code: 'Prerequisite', room: 'Room', instructor_id: 'Instructor', description: 'Description'};
+      f.dept.setAttribute('list', 'dept-options');
+      var deptList = h('datalist', {id: 'dept-options'}, depts.map(function (d) { return h('option', {value: d}); }));
+      var m = K.modal('New course', h('div', {class: 'stack'}, deptList, h('div', {class: 'form-grid'}, Object.keys(f).map(function (k) { return K.field(labels[k], f[k]); }))), [K.btn('Cancel', 'ghost', function () { m.close(); }), K.btn('Create course', 'primary', function () {
         var b = {}; Object.keys(f).forEach(function (k) { b[k] = f[k].value; });
         A('course/add', b).then(function () { m.close(); K.toast('Course created'); K.refresh(); }).catch(K.fail); }, 'check')], {wide: true});
     });

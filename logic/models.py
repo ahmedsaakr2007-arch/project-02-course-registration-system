@@ -61,6 +61,7 @@ class Course:
     start_time: str
     end_time: str
     prereq_code: str | None = None
+    dept: str = ""
 
     def validate(self) -> None:
         if not CODE_RE.match((self.code or "").strip().upper()):
@@ -79,6 +80,8 @@ class Course:
             raise ValidationError("Course start must be before its end", "format")
         if self.prereq_code and self.prereq_code.upper() == self.code.upper():
             raise ValidationError("A course cannot be its own prerequisite", "format")
+        if not (self.dept or "").strip():
+            raise ValidationError("Course department is required", "format")
 
     @property
     def code_upper(self) -> str:
@@ -95,7 +98,7 @@ class Course:
     def from_row(cls, row) -> "Course":
         return cls(row["code"], row["title"], row["credits"], row["capacity"],
                    row["level"], row["day"], row["start_time"], row["end_time"],
-                   row["prereq_code"])
+                   row["prereq_code"], row["dept"])
 
 
 @dataclass

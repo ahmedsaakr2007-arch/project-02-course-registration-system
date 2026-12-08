@@ -53,9 +53,10 @@ class PortalHub:
     def instructors(self) -> list[dict]:
         return self.store.instructors()
 
-    def catalog(self, student_id: int | None, text: str = "", level: int | None = None) -> list[dict]:
+    def catalog(self, student_id: int | None, text: str = "", level: int | None = None,
+                dept: str = "") -> list[dict]:
         sem = self.semester
-        rows = self.core.search_courses(text, level)
+        rows = self.core.search_courses(text, level, dept)
         meta = {c["code"]: c for c in self.store.courses_full()}
         waits = self.store.waitlist_counts(sem)
         mine = {r["course_code"]: r for r in self.db.active_enrollments(student_id, sem)} if student_id else {}
@@ -80,9 +81,12 @@ class PortalHub:
                     state, reason = "blocked", err.message
             row.update({"instructor": info.get("instructor"), "room": info.get("room", ""),
                         "description": info.get("description", ""), "waiting": waits.get(row["code"], 0),
-                        "state": state, "reason": reason})
+                        "dept": row.get("dept", "") or "", "state": state, "reason": reason})
             out.append(row)
         return out
+
+    def departments(self) -> list[str]:
+        return self.db.list_departments()
 
     def course_detail(self, code: str) -> dict:
         sem = self.semester
@@ -338,7 +342,7 @@ class PortalHub:
     def add_course(self, data: dict) -> dict:
         course = self.core.add_course(data.get("code", ""), data.get("title", ""), _num(data.get("credits")), _num(data.get("capacity")),
                                       _num(data.get("level")), data.get("day", ""), data.get("start_time", ""), data.get("end_time", ""),
-                                      data.get("prereq_code"))
+                                      data.get("prereq_code"), data.get("dept", ""))
         self.store.set_course_meta(course.code, _num(data.get("instructor_id")) or None, (data.get("room") or "").strip(),
                                    (data.get("description") or "").strip()[:300])
         return {"code": course.code}

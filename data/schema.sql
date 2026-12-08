@@ -45,6 +45,7 @@ CREATE TABLE courses (
     capacity    INTEGER NOT NULL CHECK (capacity > 0),
     prereq_code TEXT             REFERENCES courses(code) ON DELETE SET NULL,
     level       INTEGER NOT NULL CHECK (level IN (100, 200, 300, 400)),
+    dept        TEXT    NOT NULL DEFAULT '',  -- the department the course belongs to, not the instructor's
     day         TEXT    NOT NULL CHECK (day IN ('Sun', 'Mon', 'Tue', 'Wed', 'Thu')),
     start_time  TEXT    NOT NULL,          -- 'HH:MM'
     end_time    TEXT    NOT NULL,          -- 'HH:MM'

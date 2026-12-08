@@ -31,8 +31,8 @@ class HubTestCase(unittest.TestCase):
         core = self.hub.core
         core.add_semester("2025-Fall", "2025-09-07")
         core.add_semester(CURRENT, (date.today() - timedelta(days=5)).isoformat())
-        core.add_course("CS101", "Intro", 3, 2, 100, "Sun", "09:00", "10:30")
-        core.add_course("CS201", "Algorithms", 3, 30, 200, "Mon", "09:00", "10:30", "CS101")
+        core.add_course("CS101", "Intro", 3, 2, 100, "Sun", "09:00", "10:30", dept="Computer Science")
+        core.add_course("CS201", "Algorithms", 3, 30, 200, "Mon", "09:00", "10:30", "CS101", dept="Computer Science")
         self.a = core.add_student("Sara Ali", 2)
         self.b = core.add_student("Omar Khaled", 2)
         self.c = core.add_student("Mona Samir", 2)
@@ -118,6 +118,41 @@ class HubTestCase(unittest.TestCase):
         self.assertEqual(self.hub.dashboard(self.a.id)["load"]["credits"], 3)
         self.assertEqual(self.hub.progress(self.a.id)["earned"], 0)
         self.assertTrue(self.hub.search("Sara")["students"])
+
+    def test_catalog_filters_by_the_course_department(self):
+        cs = self.hub.store.add_instructor("Dr. Nadia", "Professor", "Computer Science", "n@u.edu", "B-210")
+        ma = self.hub.store.add_instructor("Prof. Adel", "Professor", "Mathematics", "a@u.edu", "A-105")
+        self.hub.add_course({"code": "CS220", "title": "Data Structures", "credits": 3, "capacity": 30,
+                             "level": 200, "day": "Tue", "start_time": "11:00", "end_time": "12:30",
+                             "instructor_id": cs, "dept": "Computer Science"})
+        self.hub.add_course({"code": "MA101", "title": "Calculus", "credits": 4, "capacity": 40,
+                             "level": 100, "day": "Sun", "start_time": "11:00", "end_time": "12:30",
+                             "instructor_id": ma, "dept": "Mathematics"})
+        # A mathematics professor teaching a computer science course: the course keeps its own
+        # department and the instructor keeps theirs.
+        self.hub.add_course({"code": "CS310", "title": "Numerical Methods", "credits": 3, "capacity": 30,
+                             "level": 300, "day": "Thu", "start_time": "09:00", "end_time": "10:30",
+                             "instructor_id": ma, "dept": "Computer Science"})
+        cs_rows = self.hub.catalog(None, "", None, "Computer Science")
+        self.assertEqual([c["code"] for c in cs_rows], ["CS101", "CS201", "CS220", "CS310"])
+        self.assertTrue(all(c["dept"] == "Computer Science" for c in cs_rows))
+        mixed = [c for c in cs_rows if c["code"] == "CS310"][0]
+        self.assertEqual(mixed["instructor"], "Prof. Adel")
+        self.assertEqual(mixed["instructor_dept"], "Mathematics")
+        math = self.hub.catalog(None, "", None, "Mathematics")
+        self.assertEqual([c["code"] for c in math], ["MA101"])
+        self.assertEqual(math[0]["dept"], "Mathematics")
+        self.assertEqual(self.hub.departments(), ["Computer Science", "Mathematics"])
+        codes = [c["code"] for c in self.hub.catalog(None, "", None, "")]
+        self.assertIn("CS220", codes)
+        self.assertIn("MA101", codes)
+
+    def test_a_course_needs_a_department(self):
+        with self.assertRaises(ValidationError) as ctx:
+            self.hub.add_course({"code": "CS500", "title": "No department", "credits": 3, "capacity": 10,
+                                 "level": 100, "day": "Sun", "start_time": "08:00", "end_time": "09:00",
+                                 "dept": "  "})
+        self.assertEqual(ctx.exception.message, "Course department is required")
 
 
 if __name__ == "__main__":

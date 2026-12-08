@@ -48,13 +48,14 @@ class RegistrationService:
 
     def add_course(self, code: str, title: str, credits: int, capacity: int,
                    level: int, day: str, start_time: str, end_time: str,
-                   prereq_code: str | None = None) -> Course:
+                   prereq_code: str | None = None, dept: str = "") -> Course:
         course = Course((code or "").strip().upper(), (title or "").strip(),
                         int(credits) if credits else 0,
                         int(capacity) if capacity else 0,
                         int(level) if level else 0, day or "", start_time or "",
                         end_time or "",
-                        (prereq_code or "").strip().upper() or None)
+                        (prereq_code or "").strip().upper() or None,
+                        (dept or "").strip())
         course.validate()
         if self.db.get_course(course.code) is not None:
             raise ValidationError("A course with that code already exists", "format")
@@ -62,7 +63,7 @@ class RegistrationService:
             raise ValidationError("Prerequisite course does not exist", "format")
         self.db.add_course(course.code, course.title, course.credits, course.capacity,
                            course.prereq_code, course.level, course.day,
-                           course.start_time, course.end_time)
+                           course.start_time, course.end_time, course.dept)
         return course
 
     def courses(self) -> list[Course]:
@@ -74,9 +75,10 @@ class RegistrationService:
             raise ValidationError("That course does not exist", "lookup")
         return Course.from_row(row)
 
-    def search_courses(self, text: str, level: int | None = None) -> list[dict]:
+    def search_courses(self, text: str, level: int | None = None,
+                       dept: str = "") -> list[dict]:
         """Catalog rows with seats left (screen 1 of the design)."""
-        rows = self.db.search_courses(text, level)
+        rows = self.db.search_courses(text, level, dept)
         out = []
         for row in rows:
             enrolled = self.db.count_enrolled(row["code"], self.current_semester_code())
@@ -87,6 +89,8 @@ class RegistrationService:
                 "prereq": row["prereq_code"] or "-",
                 "day": row["day"], "time": f"{row['start_time']}-{row['end_time']}",
                 "full": enrolled >= row["capacity"],
+                "dept": row["dept"] or "", "instructor": row["instructor"] or "",
+                "instructor_dept": row["instructor_dept"] or "",
             })
         return out
 

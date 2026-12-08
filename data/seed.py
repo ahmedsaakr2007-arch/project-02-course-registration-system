@@ -30,6 +30,8 @@ INSTRUCTORS = [
     ("Dr. Salma Ezzat", "Lecturer", "English", "D-012"),
     ("Dr. Wael Ramzy", "Assistant Professor", "Business", "D-120"),
 ]
+# The department a course belongs to, taken from its code. Every seeded course gets one.
+DEPTS = {"CS": "Computer Science", "MA": "Mathematics", "PH": "Physics", "EN": "English", "BA": "Business"}
 COURSES = [
     ("CS101", "Intro to Programming", 3, 40, 100, "Sun", "09:00", "10:30", None, 0, "L-101", "Python from zero: variables, loops, functions and small projects."),
     ("CS150", "Discrete Structures", 3, 40, 100, "Wed", "09:00", "10:30", None, 2, "L-104", "Logic, sets, proofs, graphs and counting."),
@@ -74,7 +76,7 @@ def seed(db_path: str | None = None) -> Database:
     ids = [store.add_instructor(n, t, d, n.lower().replace("dr. ", "").replace("prof. ", "").replace(" ", ".") + "@uni.edu", o)
            for n, t, d, o in INSTRUCTORS]
     for code, title, credits, cap, level, day, start, end, prereq, who, room, desc in COURSES:
-        core.add_course(code, title, credits, cap, level, day, start, end, prereq)
+        core.add_course(code, title, credits, cap, level, day, start, end, prereq, DEPTS[code[:2]])
         store.set_course_meta(code, ids[who], room, desc)
 
     students = []

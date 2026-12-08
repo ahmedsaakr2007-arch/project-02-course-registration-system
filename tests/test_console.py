@@ -32,10 +32,10 @@ class CourseGateTestCase(unittest.TestCase):
         self.service = RegistrationService(self.db)
         self.service.add_semester("2025-Fall", "2025-09-07")
         self.service.add_semester(CURRENT, (date.today() - timedelta(days=10)).isoformat())
-        self.service.add_course("CS101", "Intro to Programming", 3, 30, 100, "Sun", "09:00", "10:30")
-        self.service.add_course("CS201", "Algorithms", 3, 2, 200, "Mon", "09:00", "10:30", "CS101")
-        self.service.add_course("CS210", "Networks", 3, 30, 200, "Tue", "09:00", "10:30")
-        self.service.add_course("CS305", "Databases", 3, 30, 300, "Mon", "11:00", "12:30", "CS201")
+        self.service.add_course("CS101", "Intro to Programming", 3, 30, 100, "Sun", "09:00", "10:30", dept="Computer Science")
+        self.service.add_course("CS201", "Algorithms", 3, 2, 200, "Mon", "09:00", "10:30", "CS101", dept="Computer Science")
+        self.service.add_course("CS210", "Networks", 3, 30, 200, "Tue", "09:00", "10:30", dept="Computer Science")
+        self.service.add_course("CS305", "Databases", 3, 30, 300, "Mon", "11:00", "12:30", "CS201", dept="Computer Science")
         self.sara = self.service.add_student("Sara Ali", 2)
         self.omar = self.service.add_student("Omar Khaled", 3)
 
@@ -69,9 +69,9 @@ class CourseGateTestCase(unittest.TestCase):
         for index in range(6):
             code = f"XX{100 + index}"
             self.service.add_course(code, f"Course {index}", 3, 30, 100, "Sun",
-                                    f"{8 + index:02d}:00", f"{9 + index:02d}:00")
+                                    f"{8 + index:02d}:00", f"{9 + index:02d}:00", dept="Computer Science")
             self.service.enroll(heavy.id, code, CURRENT)
-        self.service.add_course("YY100", "One more", 3, 30, 100, "Thu", "16:00", "17:00")
+        self.service.add_course("YY100", "One more", 3, 30, 100, "Thu", "16:00", "17:00", dept="Computer Science")
         with self.assertRaises(ValidationError) as ctx:
             self.service.enroll(heavy.id, "YY100", CURRENT)
         self.assertEqual(ctx.exception.message, "Credit limit is 18 hours")
@@ -96,7 +96,7 @@ class CourseGateTestCase(unittest.TestCase):
         for index, credits in enumerate((3, 3, 3, 3)):
             code = f"FF{200 + index}"
             self.service.add_course(code, f"Course {index}", credits, 30, 100, "Sun",
-                                    f"{8 + index:02d}:00", f"{9 + index:02d}:00")
+                                    f"{8 + index:02d}:00", f"{9 + index:02d}:00", dept="Computer Science")
             self.service.enroll(heavy.id, code, CURRENT)
         first = self.service.db.active_enrollments(heavy.id, CURRENT)[0]
         with self.assertRaises(ValidationError) as ctx:
@@ -105,7 +105,7 @@ class CourseGateTestCase(unittest.TestCase):
 
     def test_schedule_clash_is_rejected(self):
         self.service.enroll(self.sara.id, "CS210", CURRENT)
-        self.service.add_course("CS220", "Data Structures", 3, 30, 200, "Tue", "09:30", "11:00")
+        self.service.add_course("CS220", "Data Structures", 3, 30, 200, "Tue", "09:30", "11:00", dept="Computer Science")
         with self.assertRaises(ValidationError) as ctx:
             self.service.enroll(self.sara.id, "CS220", CURRENT)
         self.assertEqual(ctx.exception.message, "Schedule clash with CS210")

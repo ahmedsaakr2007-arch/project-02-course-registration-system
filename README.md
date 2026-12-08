@@ -8,6 +8,28 @@ Python app for course registration: course catalog, enroll and drop with prerequ
 
 Demo data is created on first run. All names and records in the demo data are made up.
 
+## Courses and departments
+
+Every course carries its own department, and the instructor who teaches it carries theirs. The department filter on the student catalog and on the registrar's course list reads the course's department, so a course stays in its own department even when someone from another department teaches it. The department list in the filter is built from the departments courses actually use.
+
+## Screens
+
+![Course list](screenshots/course-list.png)
+
+The course catalog: search, level and department on the right, seats and the department on every card.
+
+![Blocked registration](screenshots/blocked-registration.png)
+
+A blocked registration: the card says why, here that the prerequisite is not passed. The department filter is set to Computer Science.
+
+![Timetable](screenshots/timetable.png)
+
+The student's weekly timetable: classes across Sunday to Thursday, with the month and the next deadlines.
+
+![Registrar course list](screenshots/registrar-courses.png)
+
+The registrar's course list, filtered to Mathematics: code, title, instructor, department, credits, level, when, seats and waiting.
+
 ---
 
 ## Desktop window

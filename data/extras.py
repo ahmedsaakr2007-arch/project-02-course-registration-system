@@ -47,14 +47,15 @@ class ExtraStore:
 
     def course_full(self, code: str) -> dict | None:
         row = self.conn.execute(
-            "SELECT c.*, i.name AS instructor, i.title AS instructor_title, i.email AS instructor_email "
-            "FROM courses c LEFT JOIN instructors i ON i.id = c.instructor_id WHERE c.code = ?", (code,)).fetchone()
+            "SELECT c.*, i.name AS instructor, i.title AS instructor_title, i.email AS instructor_email, "
+            "i.dept AS instructor_dept FROM courses c LEFT JOIN instructors i ON i.id = c.instructor_id "
+            "WHERE c.code = ?", (code,)).fetchone()
         return dict(row) if row else None
 
     def courses_full(self) -> list[dict]:
         return _rows(self.conn.execute(
-            "SELECT c.*, i.name AS instructor FROM courses c LEFT JOIN instructors i ON i.id = c.instructor_id "
-            "ORDER BY c.code"))
+            "SELECT c.*, i.name AS instructor, i.dept AS instructor_dept FROM courses c "
+            "LEFT JOIN instructors i ON i.id = c.instructor_id ORDER BY c.code"))
 
     def set_student_profile(self, student_id: int, email: str, major: str, advisor_id: int | None) -> None:
         self._run("UPDATE students SET email = ?, major = ?, advisor_id = ? WHERE id = ?",

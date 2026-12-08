@@ -31,7 +31,19 @@ class Database:
             self._conn = sqlite3.connect(self.path, check_same_thread=False)
             self._conn.row_factory = sqlite3.Row
             self._conn.execute("PRAGMA foreign_keys = ON")
+            self._upgrade()
         return self._conn
+
+    def _upgrade(self) -> None:
+        """Give a database made by an older build the columns this one needs."""
+        cols = {r["name"] for r in self._conn.execute("PRAGMA table_info(courses)")}
+        if cols and "dept" not in cols:
+            self._conn.execute("ALTER TABLE courses ADD COLUMN dept TEXT NOT NULL DEFAULT ''")
+            # Courses made before the column existed keep the department of their instructor.
+            self._conn.execute(
+                "UPDATE courses SET dept = COALESCE((SELECT dept FROM instructors "
+                "WHERE instructors.id = courses.instructor_id), '') WHERE trim(dept) = ''")
+            self._conn.commit()
 
     def close(self) -> None:
         if self._conn is not None:
@@ -75,11 +87,11 @@ class Database:
 
     def add_course(self, code: str, title: str, credits: int, capacity: int,
                    prereq_code: str | None, level: int, day: str,
-                   start_time: str, end_time: str) -> str:
+                   start_time: str, end_time: str, dept: str = "") -> str:
         self.connect().execute(
             "INSERT INTO courses (code, title, credits, capacity, prereq_code, level, "
-            "day, start_time, end_time) VALUES (?,?,?,?,?,?,?,?,?)",
-            (code, title, credits, capacity, prereq_code, level, day, start_time, end_time))
+            "day, start_time, end_time, dept) VALUES (?,?,?,?,?,?,?,?,?,?)",
+            (code, title, credits, capacity, prereq_code, level, day, start_time, end_time, dept))
         self.connect().commit()
         return code
 
@@ -91,15 +103,26 @@ class Database:
         return self.connect().execute(
             "SELECT * FROM courses ORDER BY code").fetchall()
 
-    def search_courses(self, text: str, level: int | None = None) -> list[sqlite3.Row]:
+    def search_courses(self, text: str, level: int | None = None,
+                       dept: str = "") -> list[sqlite3.Row]:
         like = f"%{(text or '').strip()}%"
-        sql = ("SELECT * FROM courses WHERE (code LIKE ? OR title LIKE ?) ")
+        sql = ("SELECT c.*, c.dept AS dept, i.dept AS instructor_dept, i.name AS instructor "
+               "FROM courses c LEFT JOIN instructors i ON i.id = c.instructor_id "
+               "WHERE (c.code LIKE ? OR c.title LIKE ?) ")
         params: list = [like, like]
         if level is not None:
-            sql += "AND level = ? "
+            sql += "AND c.level = ? "
             params.append(level)
-        sql += "ORDER BY code"
+        if (dept or "").strip():
+            sql += "AND c.dept = ? "
+            params.append(dept.strip())
+        sql += "ORDER BY c.code"
         return self.connect().execute(sql, params).fetchall()
+
+    def list_departments(self) -> list[str]:
+        rows = self.connect().execute(
+            "SELECT DISTINCT dept FROM courses WHERE trim(dept) <> '' ORDER BY dept").fetchall()
+        return [r["dept"] for r in rows]
 
     def update_capacity(self, code: str, capacity: int) -> None:
         self.connect().execute(

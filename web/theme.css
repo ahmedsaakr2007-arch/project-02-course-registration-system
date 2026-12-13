@@ -187,3 +187,10 @@ body { background: var(--page-bg) fixed; }
 .tile { min-width: 96px; padding: 0 10px; text-align: center; }
 .ov > *, .stack, .perf > * { min-width: 0; }
 @media (max-width: 900px) { .frame { grid-template-columns: minmax(0, 1fr); } .ov { grid-template-columns: minmax(0, 1fr); } .portal { overflow-x: clip; } }
+
+/* Phone: the registrar block is full-bleed on a wide screen, which pushed the
+   page to 404px at 390. Inside the column it has to be a normal block. */
+@media (max-width: 600px) {
+  .gate-left .reg { width: 100%; margin-inline: 0; padding: 20px 14px 24px; }
+  .gate-left .reg .btn { max-width: none; }
+}

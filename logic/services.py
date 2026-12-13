@@ -152,7 +152,8 @@ class RegistrationService:
         """R3: at most 18 credit hours per semester."""
         current = self.db.semester_credits(student_id, semester)
         if current + course.credits > MAX_CREDITS:
-            raise ValidationError("Credit limit is 18 hours", "R3")
+            raise ValidationError(
+                f"{MAX_CREDITS} hour limit - this course would make {current + course.credits}", "R3")
 
     def check_clash(self, student_id: int, course: Course, semester: str) -> None:
         """R7: two courses cannot share the same time slot."""

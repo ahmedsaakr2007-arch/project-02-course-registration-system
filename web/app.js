@@ -169,7 +169,7 @@
         if (!rows.length) { box.appendChild(h('p', {class: 'empty'}, 'No course matches')); return; }
         box.appendChild(h('div', {class: 'cat-grid'}, rows.map(function (c) {
           var pct = K.pct(c.enrolled, c.capacity), act = [];
-          if (c.state === 'open') act.push(K.btn('Register', 'primary sm', function () { post('enroll', {sid: sid(), code: c.code}, 'Registered for ' + c.code); }, 'plus'));
+          if (c.state === 'open') { var rb = K.btn('Register', 'primary sm', function () { enrollNow(c, rb); }, 'plus'); act.push(rb); }
           else if (c.state === 'full') act.push(K.btn('Join waiting list', 'gold sm', function () { post('waitlist/join', {sid: sid(), code: c.code}, 'Added to the waiting list'); }, 'clock'));
           else if (c.state === 'waiting') act.push(K.btn('Leave list', 'ghost sm', function () { post('waitlist/leave', {sid: sid(), code: c.code}, 'Removed from the list'); }));
           else if (c.state === 'enrolled') act.push(K.badge('Registered', 'ok'));
@@ -187,6 +187,32 @@
     q.addEventListener('input', function () { clearTimeout(q._t); q._t = setTimeout(draw, 200); }); lv.addEventListener('change', draw); dp.addEventListener('change', draw); draw();
     var mine = h('div', {style: {marginTop: '22px'}}); root.appendChild(mine); drawMine(mine);
   }
+  /* The figures on the page come from the enroll reply: the notification badge and
+     the credit count move the moment the server says the registration happened,
+     instead of waiting on a re-read that can land on another instance. */
+  function applyEnroll(r) {
+    if (!r) return;
+    var b = document.getElementById('bell-dot');
+    if (b && typeof r.unread === 'number') { b.hidden = !r.unread; b.textContent = r.unread; }
+    var e = document.getElementById('nav-unread');
+    if (e && typeof r.unread === 'number') { e.hidden = !r.unread; e.textContent = r.unread; }
+    if (!r.load) return;
+    var nodes = document.querySelectorAll('.card h3, .card h2, .card b');
+    for (var i = 0; i < nodes.length; i++) {
+      if (/^My registered courses/.test(nodes[i].textContent || '')) {
+        nodes[i].textContent = 'My registered courses (' + r.load.credits + ' / ' + r.load.max + ' credits)';
+        break;
+      }
+    }
+  }
+  function enrollNow(c, btn) {
+    A('enroll', {sid: sid(), code: c.code}).then(function (r) {
+      K.toast('Registered for ' + c.code);
+      if (btn && btn.parentNode) btn.parentNode.replaceChild(K.badge('Registered', 'ok'), btn);
+      applyEnroll(r);
+    }).catch(K.fail);
+  }
+
   function drawMine(box) {
     load('grades?sid=' + sid()).then(function (g) {
       A('timetable?sid=' + sid()).then(function (t) {

@@ -79,7 +79,7 @@ body { background: var(--page-bg) fixed; }
 .menu a.on { background: var(--side-on); color: var(--ink); font-weight: 650; border-inline-start-color: var(--accent); }
 .menu a em { margin-inline-start: auto; font-style: normal; background: var(--gold); color: var(--gold-ink); border-radius: 999px; font-size: 11px; font-weight: 700; padding: 1px 7px; }
 .menu .sep { height: 1px; background: var(--line); margin: 10px 20px; }
-.main { padding: 26px 30px 40px; min-width: 0; }
+.main { padding: 26px 30px 96px; min-width: 0; }
 .page-title h2 { font-size: 28px; color: var(--ink); font-weight: 700; }
 .card { background: var(--card); }
 .card-head h3 { font-weight: 650; color: var(--ink); }
@@ -176,7 +176,7 @@ body { background: var(--page-bg) fixed; }
   .me { display: flex; gap: 14px; align-items: center; padding-bottom: 10px; } .me .av { margin: 0; }
   .menu { display: flex; overflow-x: auto; margin: 0; } .menu a { white-space: nowrap; border-inline-start: 0; border-bottom: 3px solid transparent; padding: 10px 14px; } .menu a.on { border-bottom-color: var(--accent); }
   .menu .sep { display: none; }
-  .main { padding: 18px 14px 40px; }
+  .main { padding: 18px 14px 110px; }
   .band { padding: 10px 14px; flex-wrap: wrap; } .band .find { min-width: 0; flex: 1 1 100%; order: 9; } .band .find kbd { display: none; }
   .perf { flex-direction: column; align-items: flex-start; }
 }
@@ -193,4 +193,15 @@ body { background: var(--page-bg) fixed; }
 @media (max-width: 600px) {
   .gate-left .reg { width: 100%; margin-inline: 0; padding: 20px 14px 24px; }
   .gate-left .reg .btn { max-width: none; }
+}
+/* the demo bar is fixed to the bottom of the viewport: keep the sign-in chips
+   clear of it, and let the tab strip wrap instead of hiding tabs */
+.gate { padding-bottom: 84px; }
+@media (max-width: 720px) {
+  .tabs { flex-wrap: wrap; overflow: visible; }
+}
+/* the demo bar is fixed to the bottom of the viewport: every page ends above it */
+.tbl-hint { display: none; }
+@media (max-width: 720px) {
+  .tbl-hint { display: block; margin: 0 0 6px; font-size: 12.5px; color: var(--muted); }
 }

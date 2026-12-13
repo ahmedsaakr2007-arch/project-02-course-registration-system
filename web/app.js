@@ -133,7 +133,8 @@
       var left = h('div', {class: 'stack'}), right = h('div', {class: 'stack'});
       var ring = h('div', {class: 'big'}, K.ring(Math.max(4, 100 - d.top_percent + 1), ''), h('div', {class: 'ringtxt'}, h('small', null, 'Top'), h('b', null, d.top_percent + '%')));
       left.appendChild(K.card('Performance Statistic', h('div', {class: 'perf'}, ring, h('div', {class: 'stack', style: {gap: '8px'}},
-        h('p', null, 'Your performance has been calculated. You are estimated to be in the ', h('b', null, 'top ' + d.top_percent + '%'), ' of your peers.'),
+        d.top_percent ? h('p', null, 'Your performance has been calculated. You are estimated to be in the ', h('b', null, 'top ' + d.top_percent + '%'), ' of your peers.')
+          : h('p', null, 'No percentile yet: it is worked out once you have a graded course.'),
         h('div', {class: 'row'}, K.badge('GPA ' + d.gpa.toFixed(2), 'ok'), K.badge(d.load.credits + ' / ' + d.load.max + ' credits', 'info'), d.load.full_time ? K.badge('Full-time', 'ok') : K.badge('Part-time', 'warn')),
         h('div', {class: 'progress', title: 'Credit load'}, h('i', {style: {width: K.pct(d.load.credits, d.load.max) + '%', background: 'var(--brand)'}}))))));
       left.appendChild(K.card('Recent Grades', d.recent_grades.length ? h('div', {class: 'grades'}, d.recent_grades.map(function (g) {

@@ -49,14 +49,34 @@
       return r;
     }
     if (!r) return r;
-    if (r.sessions) {
+    /* which of the browser's registrations the server does not know about */
+    function missingIn(list, key) {
       var have = {};
-      r.sessions.forEach(function (x) { have[x.code] = 1; });
-      regs.forEach(function (x) {
-        if (!have[x.code]) r.sessions.push({code: x.code, title: x.title, day: x.day || 0, start_time: x.start_time || '', room: x.room || '', mine: true});
+      (list || []).forEach(function (x) { have[x[key]] = 1; });
+      return regs.filter(function (x) { return !have[x.code]; });
+    }
+    var goneSessions = r.sessions ? missingIn(r.sessions, 'code') : [];
+    if (r.sessions) {
+      goneSessions.forEach(function (x) {
+        r.sessions.push({code: x.code, title: x.title, day: x.day || 0, start_time: x.start_time || '', end_time: x.end_time || '', room: x.room || '', mine: true});
       });
     }
-    if (r.load && typeof credits === 'number') r.load.credits = Math.max(r.load.credits, credits);
+    if (r.transcript && r.current) {
+      var gone = missingIn(r.current, 'code');
+      gone.forEach(function (x) {
+        r.current.push({code: x.code, title: x.title, graded: 0, total: 0, percent: null, letter: ''});
+        var term = Object.keys(r.terms || {}).sort().pop();
+        if (term) r.terms[term].push({course_code: x.code, title: x.title, credits: x.credits || 0, grade: null, status: 'in progress'});
+      });
+      if (gone.length && typeof r.transcript.credits === 'number') {
+        r.transcript.credits += gone.reduce(function (a, x) { return a + (x.credits || 0); }, 0);
+      }
+    }
+    if (r.load) {
+      var extra = (r.sessions ? goneSessions : regs).reduce(function (a, x) { return a + (x.credits || 0); }, 0);
+      if (typeof credits === 'number') r.load.credits = Math.max(r.load.credits, credits);
+      else if (extra) r.load.credits = r.load.credits + extra;
+    }
     return r;
   }
   function load(path) { return A(path).then(withLocal).catch(function (e) { K.fail(e); throw e; }); }
@@ -266,7 +286,9 @@
 
   function drawMine(box) {
     load('grades?sid=' + sid()).then(function (g) {
-      A('timetable?sid=' + sid()).then(function (t) {
+      /* load(), not A(): the timetable has to fold in what this browser
+         registered, the same way every other screen does. */
+      load('timetable?sid=' + sid()).then(function (t) {
         var rows = t.sessions;
         box.appendChild(K.card('My registered courses (' + t.load.credits + ' / ' + t.load.max + ' credits)', rows.length ? K.table({cols: [
           {key: 'code', label: 'Course'}, {key: 'title', label: 'Title'}, {key: 'day', label: 'Day', render: function (r) { return DAY_NAMES[r.day]; }}, {key: 'start_time', label: 'Time', render: function (r) { return r.start_time + '-' + r.end_time; }},

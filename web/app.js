@@ -1,4 +1,4 @@
-/* UniPortal web app: sign-in screen, student portal and registrar office. Talks to the Python tiers through /api/*. */
+/* CourseGate web app: sign-in screen, student portal and registrar office. Talks to the Python tiers through /api/*. */
 (function () {
   'use strict';
   var h = K.h, A = K.api, $ = K.$;
@@ -120,7 +120,7 @@
       K.router(PAGES, $('#main'), function (name) {
         var nav = isStaff() ? STAFF_NAV : STUDENT_NAV, n = nav.filter(function (x) { return x[0] === name; })[0];
         K.$$('.menu a').forEach(function (a) { a.classList.toggle('on', a.getAttribute('data-page') === name); });
-        document.title = 'UniPortal - ' + (n ? n[2] : 'Student portal');
+        document.title = 'CourseGate - ' + (n ? n[2] : 'Student portal');
         if (!isStaff()) refreshBadge();
       });
     } else K.refresh();
@@ -129,7 +129,7 @@
     var band = $('#band'); K.clear(band);
     var open = K.palette((isStaff() ? STAFF_NAV : STUDENT_NAV).map(function (n) { return {label: n[2], icon: n[1], hint: 'Page', run: function () { go(n[0]); }}; }));
     K.openPalette = open;
-    band.appendChild(h('div', {class: 'logo'}, K.icon('cap', 26), 'UniPortal', h('span', null, isStaff() ? '- Registrar office' : '- Student Portal')));
+    band.appendChild(h('div', {class: 'logo'}, K.icon('cap', 26), 'CourseGate', h('span', null, isStaff() ? '- Registrar office' : '- Student Portal')));
     band.appendChild(h('div', {class: 'sp'}));
     band.appendChild(h('button', {class: 'find', type: 'button', onclick: globalSearch}, K.icon('search', 16), h('span', null, 'Search courses, students, pages'), h('kbd', null, 'Ctrl K')));
     band.appendChild(K.langPicker()); band.appendChild(K.themeButton());
@@ -248,7 +248,7 @@
           else if (c.state === 'waiting') act.push(K.btn('Leave list', 'ghost sm', function () { post('waitlist/leave', {sid: sid(), code: c.code}, 'Removed from the list'); }));
           else if (c.state === 'enrolled') act.push(K.badge('Registered', 'ok'));
           else if (c.state === 'passed') act.push(K.badge('Completed', 'ok'));
-          else act.push(K.badge(c.reason, 'warn'));
+          else { /* a badge cannot hold a sentence: keep it short and put the whole reason on the title */ var rb2 = K.badge(/hour limit/.test(c.reason) ? 'Credit limit' : c.reason, 'warn'); rb2.title = c.reason; act.push(rb2); }
           return h('article', {class: 'course ' + hue(c.code)}, h('div', {class: 'top'}, h('b', null, c.code), K.badge(c.credits + ' cr')),
             h('div', {class: 'body'}, h('h4', null, c.title), h('div', {class: 'meta'}, h('span', null, c.instructor || ''), c.dept ? h('span', null, c.dept) : null, h('span', null, DAY_NAMES[c.day] + ' ' + c.time), c.room ? h('span', null, c.room) : null),
               h('div', {class: 'seatbar', title: c.seats}, h('i', {class: pct >= 100 ? 'full' : pct >= 85 ? 'hot' : '', style: {width: Math.min(100, pct) + '%'}})),
@@ -285,7 +285,10 @@
       if (btn && btn.parentNode) btn.parentNode.replaceChild(K.badge('Registered', 'ok'), btn);
       keepReg({code: c.code, title: c.title, credits: c.credits}, r && r.load ? r.load.credits : undefined);
       applyEnroll(r);
-    }).catch(K.fail);
+      /* Re-read the list, so a course that no longer fits stops offering Register
+         the moment the credits move instead of only refusing when it is clicked. */
+      if (K.refresh) K.refresh();
+    }).catch(function (e) { K.fail(e); if (K.refresh) K.refresh(); });
   }
 
   function drawMine(box) {

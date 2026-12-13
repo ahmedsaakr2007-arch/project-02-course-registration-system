@@ -174,7 +174,9 @@ body { background: var(--page-bg) fixed; }
   .frame { grid-template-columns: 1fr; }
   .profile { position: static; min-height: 0; padding: 14px 0 6px; }
   .me { display: flex; gap: 14px; align-items: center; padding-bottom: 10px; } .me .av { margin: 0; }
-  .menu { display: flex; overflow-x: auto; margin: 0; } .menu a { white-space: nowrap; border-inline-start: 0; border-bottom: 3px solid transparent; padding: 10px 14px; } .menu a.on { border-bottom-color: var(--accent); }
+  .menu { display: flex; overflow-x: auto; margin: 0; scrollbar-width: none;
+    mask-image: linear-gradient(to right, #000 calc(100% - 26px), transparent); -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 26px), transparent); }
+  .menu::-webkit-scrollbar { display: none; } .menu a { white-space: nowrap; border-inline-start: 0; border-bottom: 3px solid transparent; padding: 10px 14px; } .menu a.on { border-bottom-color: var(--accent); }
   .menu .sep { display: none; }
   .main { padding: 18px 14px 110px; }
   .band { padding: 10px 14px; flex-wrap: wrap; } .band .find { min-width: 0; flex: 1 1 100%; order: 9; } .band .find kbd { display: none; }

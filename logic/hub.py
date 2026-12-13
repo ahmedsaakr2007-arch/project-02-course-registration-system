@@ -125,7 +125,11 @@ class PortalHub:
         course = self.core.course(enrollment.course_code)
         self.store.notify(int(student_id), "general", f"Registered for {course.code}",
                           f"{course.title} on {course.day} {course.start_time}-{course.end_time}.")
-        return {"id": enrollment.id, "course": course.code}
+        # The reply carries the figures the page shows, so the page can update from
+        # the write itself instead of re-reading state that may live elsewhere.
+        return {"id": enrollment.id, "course": course.code,
+                "load": self.core.load(int(student_id), sem),
+                "unread": self.store.unread(int(student_id))}
 
     def enrollment_id(self, student_id: int, code: str) -> dict:
         row = self.db.student_course_in_semester(int(student_id), code.strip().upper(), self.semester)

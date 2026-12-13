@@ -18,7 +18,7 @@
   function isStaff() { var s = session(); return !!(s && s.role === 'staff'); }
   function go(p) { location.hash = '#/' + p; }
   function load(path) { return A(path).catch(function (e) { K.fail(e); throw e; }); }
-  function post(path, body, ok) { return A(path, body).then(function (r) { if (ok) K.toast(ok); K.refresh(); return r; }).catch(K.fail); }
+  function post(path, body, ok) { return A(path, body).then(function (r) { if (ok) K.toast(ok); K.refresh(); refreshBadge(); return r; }).catch(K.fail); }
   function title(t, sub, actions) { return h('div', {class: 'page-title'}, h('div', null, h('h2', null, t), sub ? h('p', null, sub) : null), actions ? h('div', {class: 'row'}, actions) : null); }
   function hue(code) { var n = 0; for (var i = 0; i < code.length; i++) n += code.charCodeAt(i) * (i + 3); return 'c' + (n % 8); }
   function fmtDate(iso) { return K.date(iso.slice(0, 10), {month: 'short', day: 'numeric'}); }

@@ -17,7 +17,49 @@
   function sid() { var s = session(); return s && s.id; }
   function isStaff() { var s = session(); return !!(s && s.role === 'staff'); }
   function go(p) { location.hash = '#/' + p; }
-  function load(path) { return A(path).catch(function (e) { K.fail(e); throw e; }); }
+  /* ---- the visitor's own registrations, held in this browser ----
+     Vercel runs several instances of this demo and each has its own copy of the
+     seed, so a registration written by one request can vanish from the next.
+     The browser keeps what the visitor registered, and every screen reads
+     through withLocal() below, so no two screens can disagree. */
+  var LKEY = 'cg_local_v1';
+  function lstore() { try { return JSON.parse(localStorage.getItem(LKEY) || '{}'); } catch (e) { return {}; } }
+  function lsave(s) { try { localStorage.setItem(LKEY, JSON.stringify(s)); } catch (e) {} }
+  function mine() { var s = lstore(), k = String(sid()); return (s.regs || {})[k] || []; }
+  function mineCredits() { var s = lstore(), k = String(sid()); return (s.credits || {})[k]; }
+  function keepReg(row, creditsNow) {
+    var s = lstore(), k = String(sid());
+    s.regs = s.regs || {}; s.regs[k] = s.regs[k] || [];
+    if (!s.regs[k].some(function (r) { return r.code === row.code; })) s.regs[k].push(row);
+    if (typeof creditsNow === 'number') { s.credits = s.credits || {}; s.credits[k] = creditsNow; }
+    lsave(s);
+  }
+  function forgetReg(code) {
+    var s = lstore(), k = String(sid());
+    s.regs = s.regs || {};
+    s.regs[k] = (s.regs[k] || []).filter(function (r) { return r.code !== code; });
+    lsave(s);
+  }
+  function withLocal(r) {
+    var regs = mine(); if (!regs.length) return r;
+    var codes = regs.map(function (x) { return x.code; });
+    var credits = mineCredits();
+    if (Array.isArray(r)) {
+      r.forEach(function (row) { if (codes.indexOf(row.code) >= 0) { row.state = 'registered'; } });
+      return r;
+    }
+    if (!r) return r;
+    if (r.sessions) {
+      var have = {};
+      r.sessions.forEach(function (x) { have[x.code] = 1; });
+      regs.forEach(function (x) {
+        if (!have[x.code]) r.sessions.push({code: x.code, title: x.title, day: x.day || 0, start_time: x.start_time || '', room: x.room || '', mine: true});
+      });
+    }
+    if (r.load && typeof credits === 'number') r.load.credits = Math.max(r.load.credits, credits);
+    return r;
+  }
+  function load(path) { return A(path).then(withLocal).catch(function (e) { K.fail(e); throw e; }); }
   function post(path, body, ok) { return A(path, body).then(function (r) { if (ok) K.toast(ok); K.refresh(); refreshBadge(); return r; }).catch(K.fail); }
   function title(t, sub, actions) { return h('div', {class: 'page-title'}, h('div', null, h('h2', null, t), sub ? h('p', null, sub) : null), actions ? h('div', {class: 'row'}, actions) : null); }
   function hue(code) { var n = 0; for (var i = 0; i < code.length; i++) n += code.charCodeAt(i) * (i + 3); return 'c' + (n % 8); }
@@ -125,6 +167,14 @@
   /* ------------------------------------------------------------ dashboard */
   function pageDashboard(root) {
     var box = h('div'); root.appendChild(box); K.loading(box);
+    function ordinal(n) { var s = ['th', 'st', 'nd', 'rd'], v = n % 100; return n + (s[(v - 20) % 10] || s[v] || s[0]); }
+    function rankLine(d) {
+      var where = d.top_percent <= 50
+        ? 'That puts you in the top ' + d.top_percent + '%.'
+        : 'That is below the middle of the year.';
+      if (d.rank && d.cohort) return 'Ranked against the ' + d.cohort + ' students who have a grade this term. You are ' + ordinal(d.rank) + '. ' + where;
+      return where;
+    }
     load('dashboard?sid=' + sid()).then(function (d) {
       K.clear(box); var s = d.student;
       if (s.hold) box.appendChild(h('div', {class: 'hold'}, K.icon('alert', 20), h('span', null, 'Registration hold: ' + s.hold)));
@@ -133,8 +183,8 @@
       var left = h('div', {class: 'stack'}), right = h('div', {class: 'stack'});
       var ring = h('div', {class: 'big'}, K.ring(Math.max(4, 100 - d.top_percent + 1), ''), h('div', {class: 'ringtxt'}, h('small', null, 'Top'), h('b', null, d.top_percent + '%')));
       left.appendChild(K.card('Performance Statistic', h('div', {class: 'perf'}, ring, h('div', {class: 'stack', style: {gap: '8px'}},
-        d.top_percent ? h('p', null, 'Your performance has been calculated. You are estimated to be in the ', h('b', null, 'top ' + d.top_percent + '%'), ' of your peers.')
-          : h('p', null, 'No percentile yet: it is worked out once you have a graded course.'),
+        d.top_percent ? h('p', null, rankLine(d))
+          : h('p', null, 'No rank yet: it is worked out once you have a graded course.'),
         h('div', {class: 'row'}, K.badge('GPA ' + d.gpa.toFixed(2), 'ok'), K.badge(d.load.credits + ' / ' + d.load.max + ' credits', 'info'), d.load.full_time ? K.badge('Full-time', 'ok') : K.badge('Part-time', 'warn')),
         h('div', {class: 'progress', title: 'Credit load'}, h('i', {style: {width: K.pct(d.load.credits, d.load.max) + '%', background: 'var(--brand)'}}))))));
       left.appendChild(K.card('Recent Grades', d.recent_grades.length ? h('div', {class: 'grades'}, d.recent_grades.map(function (g) {
@@ -209,6 +259,7 @@
     A('enroll', {sid: sid(), code: c.code}).then(function (r) {
       K.toast('Registered for ' + c.code);
       if (btn && btn.parentNode) btn.parentNode.replaceChild(K.badge('Registered', 'ok'), btn);
+      keepReg({code: c.code, title: c.title, credits: c.credits}, r && r.load ? r.load.credits : undefined);
       applyEnroll(r);
     }).catch(K.fail);
   }
@@ -226,7 +277,7 @@
   function dropCourse(r) { load('enrollment?sid=' + sid() + '&code=' + r.code).then(function (e) { confirmDrop(r, e.id); }); }
   function confirmDrop(r, enrollmentId) {
     K.confirm('Drop ' + r.code + '?', 'The seat goes to the next student on the waiting list. This works until the end of week 2 and only if you stay full-time.', 'Drop course', function () {
-      post('drop', {id: enrollmentId}, 'Course dropped');
+      forgetReg(r.code); post('drop', {id: enrollmentId}, 'Course dropped');
     }, true);
   }
 

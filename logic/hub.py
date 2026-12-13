@@ -379,7 +379,8 @@ class PortalHub:
         now = date.today()
         todo = [a for a in self.assignments(int(student_id)) if a["state"] in ("todo", "missing")][:5]
         return {"student": student, "semester": sem, "week": self.core.week_number(sem), "gpa": self.core.gpa(int(student_id)),
-                "top_percent": top, "load": self.core.load(int(student_id), sem), "recent_grades": self.recent_grades(int(student_id)),
+                "top_percent": top, "rank": (better + 1) if total else None, "cohort": total,
+                "load": self.core.load(int(student_id), sem), "recent_grades": self.recent_grades(int(student_id)),
                 "notifications": self.store.notifications(int(student_id), 5), "unread": self.store.unread(int(student_id)),
                 "todo": todo, "today": now.isoformat(), "waitlist": self.store.waitlist_for_student(int(student_id), sem),
                 "sessions": [dict(r) for r in self.db.timetable(int(student_id), sem)], "advisor": student.get("advisor")}

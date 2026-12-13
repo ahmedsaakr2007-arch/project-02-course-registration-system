@@ -201,7 +201,11 @@
       box.appendChild(h('div', {class: 'page-title'}, h('div', null, h('h2', null, 'Student Overview'), h('p', null, 'Analytics for progress, grades, courses, and more.')),
         h('div', {class: 'row'}, K.badge('Week ' + d.week, 'info'), K.badge(d.semester))));
       var left = h('div', {class: 'stack'}), right = h('div', {class: 'stack'});
-      var ring = h('div', {class: 'big'}, K.ring(Math.max(4, 100 - d.top_percent + 1), ''), h('div', {class: 'ringtxt'}, h('small', null, 'Top'), h('b', null, d.top_percent + '%')));
+      /* "Top 100%" for the last student in the group reads as first place.
+         Say where they are instead of dressing the number up. */
+      var last = d.top_percent >= 100;
+      var ring = h('div', {class: 'big'}, K.ring(Math.max(4, 100 - d.top_percent + 1), ''),
+        h('div', {class: 'ringtxt'}, h('small', null, last ? 'Ranked' : 'Top'), h('b', null, last ? 'last' : d.top_percent + '%')));
       left.appendChild(K.card('Performance Statistic', h('div', {class: 'perf'}, ring, h('div', {class: 'stack', style: {gap: '8px'}},
         d.top_percent ? h('p', null, rankLine(d))
           : h('p', null, 'No rank yet: it is worked out once you have a graded course.'),

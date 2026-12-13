@@ -368,7 +368,10 @@ class PortalHub:
         sem = self.semester
         student = self.student(student_id)
         better, total = self.store.gpa_rank(int(student_id))
-        top = max(1, round((better + 1) / total * 100)) if total else 100
+        # better counts students ahead of this one; total counts students with a GPA.
+        # Clamp, because a student with no GPA of their own is not in total and the
+        # ratio could otherwise read "top 103%".
+        top = max(1, min(100, round((better + 1) / total * 100))) if total else None
         now = date.today()
         todo = [a for a in self.assignments(int(student_id)) if a["state"] in ("todo", "missing")][:5]
         return {"student": student, "semester": sem, "week": self.core.week_number(sem), "gpa": self.core.gpa(int(student_id)),

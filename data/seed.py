@@ -87,7 +87,7 @@ def seed(db_path: str | None = None) -> Database:
                                   "Computer Science" if index % 5 else "Business Informatics", ids[index % 3])
         students.append((student, year))
 
-    plan = {1: [], 2: [("2025-Fall", ["CS101", "MA101", "EN101", "PH110"])],
+    plan = {1: [("2025-Fall", ["CS101", "EN101", "MA101"])], 2: [("2025-Fall", ["CS101", "MA101", "EN101", "PH110"])],
             3: [("2025-Fall", ["CS101", "MA101", "EN101"]), ("2026-Spring", ["CS201", "CS220", "MA201", "BA110"])],
             4: [("2025-Fall", ["CS101", "MA101", "PH110"]), ("2026-Spring", ["CS201", "CS220", "EN101", "BA110"])]}
     for student, year in students:

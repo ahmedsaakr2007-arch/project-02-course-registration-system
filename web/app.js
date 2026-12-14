@@ -286,7 +286,7 @@
     }
   }
   function enrollNow(c, btn) {
-    A('enroll', {sid: sid(), code: c.code}).then(function (r) {
+    A('enroll', {sid: sid(), code: c.code, held: mine().map(function (x) { return x.code; })}).then(function (r) {
       K.toast('Registered for ' + c.code);
       if (btn && btn.parentNode) btn.parentNode.replaceChild(K.badge('Registered', 'ok'), btn);
       keepReg({code: c.code, title: c.title, credits: c.credits, day: c.day, start_time: c.start_time, end_time: c.end_time, room: c.room}, r && r.load ? r.load.credits : undefined);

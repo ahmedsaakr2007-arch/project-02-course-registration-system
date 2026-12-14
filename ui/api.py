@@ -35,7 +35,7 @@ def build_routes(hub: PortalHub) -> dict[str, Callable[[dict, dict], object]]:
         "/api/registrar": lambda q, b: hub.registrar_overview(),
         "/api/gradebook": lambda q, b: hub.gradebook(q["code"]),
         "/api/search": lambda q, b: hub.search(q.get("q", "")),
-        "/api/enroll": lambda q, b: hub.enroll(int(b["sid"]), b["code"]),
+        "/api/enroll": lambda q, b: hub.enroll(int(b["sid"]), b["code"], b.get("held")),
         "/api/enrollment": lambda q, b: hub.enrollment_id(int(q["sid"]), q["code"]),
         "/api/drop": lambda q, b: hub.drop(int(b["id"])),
         "/api/waitlist/join": lambda q, b: hub.join_waitlist(int(b["sid"]), b["code"]),

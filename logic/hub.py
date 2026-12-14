@@ -116,11 +116,11 @@ class PortalHub:
         self.core.check_credits(student_id, course, sem)
         self.core.check_clash(student_id, course, sem)
 
-    def enroll(self, student_id: int, code: str) -> dict:
+    def enroll(self, student_id: int, code: str, held: list[str] | None = None) -> dict:
         sem = self.semester
         if self.student(student_id)["hold"]:
             raise ValidationError(f"Registration hold: {self.student(student_id)['hold']}", "R13")
-        enrollment = self.core.enroll(int(student_id), code, sem)
+        enrollment = self.core.enroll(int(student_id), code, sem, held)
         self.store.remove_waitlist(int(student_id), enrollment.course_code, sem)
         course = self.core.course(enrollment.course_code)
         self.store.notify(int(student_id), "general", f"Registered for {course.code}",

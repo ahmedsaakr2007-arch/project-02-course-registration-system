@@ -73,9 +73,15 @@
       }
     }
     if (r.load) {
-      var extra = (r.sessions ? goneSessions : regs).reduce(function (a, x) { return a + (x.credits || 0); }, 0);
-      if (typeof credits === 'number') r.load.credits = Math.max(r.load.credits, credits);
-      else if (extra) r.load.credits = r.load.credits + extra;
+      /* The header has to agree with the rows under it. The server's own count
+         only knows the registrations that landed on that instance, so add the
+         browser-held ones it has never seen, and nothing else: a max() of the two
+         numbers is what made the header read 15 while the table listed 21. */
+      var known = {};
+      (r.sessions || []).forEach(function (x) { known[x.code] = 1; });
+      var unseen = regs.filter(function (x) { return !known[x.code]; })
+        .reduce(function (a, x) { return a + (x.credits || 0); }, 0);
+      r.load.credits = (r.load.credits || 0) + unseen;
     }
     return r;
   }
@@ -283,7 +289,7 @@
     A('enroll', {sid: sid(), code: c.code}).then(function (r) {
       K.toast('Registered for ' + c.code);
       if (btn && btn.parentNode) btn.parentNode.replaceChild(K.badge('Registered', 'ok'), btn);
-      keepReg({code: c.code, title: c.title, credits: c.credits}, r && r.load ? r.load.credits : undefined);
+      keepReg({code: c.code, title: c.title, credits: c.credits, day: c.day, start_time: c.start_time, end_time: c.end_time, room: c.room}, r && r.load ? r.load.credits : undefined);
       applyEnroll(r);
       /* Re-read the list, so a course that no longer fits stops offering Register
          the moment the credits move instead of only refusing when it is clicked. */

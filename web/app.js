@@ -254,7 +254,7 @@
           else if (c.state === 'waiting') act.push(K.btn('Leave list', 'ghost sm', function () { post('waitlist/leave', {sid: sid(), code: c.code}, 'Removed from the list'); }));
           else if (c.state === 'enrolled') act.push(K.badge('Registered', 'ok'));
           else if (c.state === 'passed') act.push(K.badge('Completed', 'ok'));
-          else { /* a badge cannot hold a sentence: keep it short and put the whole reason on the title */ var rb2 = K.badge(/hour limit/.test(c.reason) ? 'Credit limit' : c.reason, 'warn'); rb2.title = c.reason; act.push(rb2); }
+          else { /* the reason has to be readable on a phone, so the sentence sits in the card rather than in a title a finger cannot hover */ var rb2 = K.badge(/hour limit/.test(c.reason) ? 'Credit limit' : c.reason, 'warn'); act.push(h('div', {class: 'stack', style: {alignItems: 'flex-end', gap: '4px'}}, rb2, c.reason ? h('small', {class: 'muted', style: {textAlign: 'right', maxWidth: '180px'}}, c.reason) : null)); }
           return h('article', {class: 'course ' + hue(c.code)}, h('div', {class: 'top'}, h('b', null, c.code), K.badge(c.credits + ' cr')),
             h('div', {class: 'body'}, h('h4', null, c.title), h('div', {class: 'meta'}, h('span', null, c.instructor || ''), c.dept ? h('span', null, c.dept) : null, h('span', null, DAY_NAMES[c.day] + ' ' + c.time), c.room ? h('span', null, c.room) : null),
               h('div', {class: 'seatbar', title: c.seats}, h('i', {class: pct >= 100 ? 'full' : pct >= 85 ? 'hot' : '', style: {width: Math.min(100, pct) + '%'}})),

@@ -200,6 +200,25 @@ class Database:
             (student_id, semester)).fetchone()
         return int(row["total"])
 
+    def credits_of(self, codes: list[str]) -> int:
+        """Credit hours of the named courses, for registrations the browser holds."""
+        codes = [c for c in (codes or []) if c]
+        if not codes:
+            return 0
+        marks = ",".join("?" for _ in codes)
+        row = self.connect().execute(
+            f"SELECT COALESCE(SUM(credits), 0) AS total FROM courses WHERE code IN ({marks})",
+            tuple(codes)).fetchone()
+        return int(row["total"])
+
+    def enrolled_codes(self, student_id: int, semester: str) -> set[str]:
+        """Course codes this instance already has for the student, so the same
+        registration is never counted twice when the browser also holds it."""
+        rows = self.connect().execute(
+            "SELECT course_code FROM enrollments WHERE student_id = ? AND semester = ? AND status IN ('active','completed')",
+            (student_id, semester)).fetchall()
+        return {r["course_code"] for r in rows}
+
     def passed_courses(self, student_id: int) -> list[str]:
         rows = self.connect().execute(
             "SELECT DISTINCT course_code FROM enrollments "

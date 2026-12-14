@@ -148,9 +148,18 @@ class RegistrationService:
             raise ValidationError(
                 f"Prerequisite {course.prereq_code} is not passed", "R2")
 
-    def check_credits(self, student_id: int, course: Course, semester: str) -> None:
-        """R3: at most 18 credit hours per semester."""
+    def check_credits(self, student_id: int, course: Course, semester: str, extra_codes: list[str] | None = None) -> None:
+        """R3: at most 18 credit hours per semester.
+
+        The demo runs several instances and each has its own copy of the seed, so
+        registrations the browser holds may not be in this instance's database.
+        They are counted here, otherwise the cap sees only its own rows and lets a
+        visitor past the limit."""
         current = self.db.semester_credits(student_id, semester)
+        known = self.db.enrolled_codes(student_id, semester)
+        held = [c for c in (extra_codes or []) if c and c != course.code and c not in known]
+        if held:
+            current += self.db.credits_of(held)
         if current + course.credits > MAX_CREDITS:
             raise ValidationError(
                 f"{MAX_CREDITS} hour limit - this course would make {current + course.credits}", "R3")
@@ -164,7 +173,7 @@ class RegistrationService:
             if other.code != course.code and other.overlaps(course):
                 raise ValidationError(f"Schedule clash with {other.code}", "R7")
 
-    def enroll(self, student_id: int, course_code: str, semester: str) -> Enrollment:
+    def enroll(self, student_id: int, course_code: str, semester: str, extra_codes: list[str] | None = None) -> Enrollment:
         self.student(student_id)
         course = self.course(course_code)
         semester = (semester or "").strip()
@@ -174,7 +183,7 @@ class RegistrationService:
             raise ValidationError("Already enrolled", "R4")
         self.check_capacity(course, semester)
         self.check_prereq(student_id, course)
-        self.check_credits(student_id, course, semester)
+        self.check_credits(student_id, course, semester, extra_codes)
         self.check_clash(student_id, course, semester)
 
         enrollment = Enrollment(0, student_id, course.code, semester)

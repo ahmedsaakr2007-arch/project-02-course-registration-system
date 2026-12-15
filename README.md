@@ -1,5 +1,13 @@
 # CourseGate - University Course Registration
 
+## Hosted demo
+Live at https://coursegate-two.vercel.app/ - no install.
+The hosted demo seeds its database per instance, so it shows the screens with made-up
+data and keeps your own choices in your browser.
+Nothing is charged; registrations you make are kept in your browser.
+Running it locally gives the desktop window and a real SQLite file in the project folder.
+Every name, record and grade in the demo is invented.
+
 Python app for course registration: course catalog, enroll and drop with prerequisite and credit checks, GPA.
 
 ## Run

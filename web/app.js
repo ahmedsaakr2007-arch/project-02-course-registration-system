@@ -249,7 +249,7 @@
         if (!rows.length) { box.appendChild(h('p', {class: 'empty'}, 'No course matches')); return; }
         box.appendChild(h('div', {class: 'cat-grid'}, rows.map(function (c) {
           var pct = K.pct(c.enrolled, c.capacity), act = [];
-          if (c.state === 'open') { var rb = K.btn('Register', 'primary sm', function () { enrollNow(c, rb); }, 'plus'); act.push(rb); }
+          if (c.state === 'open') { var rb = K.btn('Register', 'primary sm', function () { enrollNow(c, rb); }, 'plus'); act.push(rb); act.push(h('small', {class: 'muted'}, 'This enrolment is not real: no place is reserved.')); }
           else if (c.state === 'full') act.push(K.btn('Join waiting list', 'gold sm', function () { post('waitlist/join', {sid: sid(), code: c.code}, 'Added to the waiting list'); }, 'clock'));
           else if (c.state === 'waiting') act.push(K.btn('Leave list', 'ghost sm', function () { post('waitlist/leave', {sid: sid(), code: c.code}, 'Removed from the list'); }));
           else if (c.state === 'enrolled') act.push(K.badge('Registered', 'ok'));

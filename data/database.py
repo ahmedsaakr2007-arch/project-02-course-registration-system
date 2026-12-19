@@ -26,6 +26,14 @@ class Database:
         self.path = path or DEFAULT_DB
         self._conn: sqlite3.Connection | None = None
 
+    def _vis(self) -> str:
+        """The visitor making this request; '' when nobody is signed in."""
+        try:
+            import tenancy
+        except Exception:
+            return ""
+        return tenancy.current()
+
     def connect(self) -> sqlite3.Connection:
         if self._conn is None:
             self._conn = sqlite3.connect(self.path, check_same_thread=False)
@@ -60,29 +68,34 @@ class Database:
 
     def add_student(self, name: str, year: int) -> int:
         cur = self.connect().execute(
-            "INSERT INTO students (name, year) VALUES (?,?)", (name, year))
+            "INSERT INTO students (name, year, owner) VALUES (?,?,?)", (name, year, self._vis()))
         self.connect().commit()
         return int(cur.lastrowid or 0)
 
     def get_student(self, student_id: int) -> sqlite3.Row | None:
         return self.connect().execute(
-            "SELECT * FROM students WHERE id = ?", (student_id,)).fetchone()
+            "SELECT * FROM students WHERE id = ? AND (owner = '' OR owner = ?)",
+            (student_id, self._vis())).fetchone()
 
     def list_students(self) -> list[sqlite3.Row]:
-        return self.connect().execute("SELECT * FROM students ORDER BY name").fetchall()
+        return self.connect().execute(
+            "SELECT * FROM students WHERE owner = '' OR owner = ? ORDER BY name", (self._vis(),)).fetchall()
 
     def find_student(self, text: str) -> list[sqlite3.Row]:
         like = f"%{text.strip()}%"
         return self.connect().execute(
-            "SELECT * FROM students WHERE name LIKE ? OR CAST(id AS TEXT) = ? ORDER BY name",
-            (like, text.strip())).fetchall()
+            "SELECT * FROM students WHERE (name LIKE ? OR CAST(id AS TEXT) = ?) "
+            "AND (owner = '' OR owner = ?) ORDER BY name",
+            (like, text.strip(), self._vis())).fetchall()
 
     def set_student_gpa(self, student_id: int, gpa: float) -> None:
-        self.connect().execute("UPDATE students SET gpa = ? WHERE id = ?", (gpa, student_id))
+        self.connect().execute("UPDATE students SET gpa = ? WHERE id = ? AND (owner = '' OR owner = ?)",
+                               (gpa, student_id, self._vis()))
         self.connect().commit()
 
     def delete_student(self, student_id: int) -> None:
-        self.connect().execute("DELETE FROM students WHERE id = ?", (student_id,))
+        self.connect().execute("DELETE FROM students WHERE id = ? AND (owner = '' OR owner = ?)",
+                               (student_id, self._vis()))
         self.connect().commit()
 
     def add_course(self, code: str, title: str, credits: int, capacity: int,
@@ -157,24 +170,26 @@ class Database:
     def enroll(self, student_id: int, course_code: str, semester: str,
                status: str = "active") -> int:
         cur = self.connect().execute(
-            "INSERT INTO enrollments (student_id, course_code, semester, status) "
-            "VALUES (?,?,?,?)", (student_id, course_code, semester, status))
+            "INSERT INTO enrollments (student_id, course_code, semester, status, owner) "
+            "VALUES (?,?,?,?,?)", (student_id, course_code, semester, status, self._vis()))
         self.connect().commit()
         return int(cur.lastrowid or 0)
 
     def get_enrollment(self, enrollment_id: int) -> sqlite3.Row | None:
         return self.connect().execute(
-            "SELECT * FROM enrollments WHERE id = ?", (enrollment_id,)).fetchone()
+            "SELECT * FROM enrollments WHERE id = ? AND (owner = '' OR owner = ?)",
+            (enrollment_id, self._vis())).fetchone()
 
     def set_enrollment_status(self, enrollment_id: int, status: str) -> None:
         self.connect().execute(
-            "UPDATE enrollments SET status = ? WHERE id = ?", (status, enrollment_id))
+            "UPDATE enrollments SET status = ? WHERE id = ? AND (owner = '' OR owner = ?)",
+            (status, enrollment_id, self._vis()))
         self.connect().commit()
 
     def set_grade(self, enrollment_id: int, grade: str) -> None:
         self.connect().execute(
-            "UPDATE enrollments SET grade = ?, status = 'completed' WHERE id = ?",
-            (grade, enrollment_id))
+            "UPDATE enrollments SET grade = ?, status = 'completed' WHERE id = ? AND (owner = '' OR owner = ?)",
+            (grade, enrollment_id, self._vis()))
         self.connect().commit()
 
     def active_enrollments(self, student_id: int, semester: str) -> list[sqlite3.Row]:
@@ -183,21 +198,22 @@ class Database:
             "       c.prereq_code, c.level "
             "FROM enrollments e JOIN courses c ON c.code = e.course_code "
             "WHERE e.student_id = ? AND e.semester = ? AND e.status = 'active' "
-            "ORDER BY c.code", (student_id, semester)).fetchall()
+            "AND (e.owner = '' OR e.owner = ?) ORDER BY c.code", (student_id, semester, self._vis())).fetchall()
 
     def student_course_in_semester(self, student_id: int, course_code: str,
                                    semester: str) -> sqlite3.Row | None:
         return self.connect().execute(
             "SELECT * FROM enrollments WHERE student_id = ? AND course_code = ? "
-            "AND semester = ? AND status <> 'dropped'",
-            (student_id, course_code, semester)).fetchone()
+            "AND semester = ? AND status <> 'dropped' AND (owner = '' OR owner = ?)",
+            (student_id, course_code, semester, self._vis())).fetchone()
 
     def semester_credits(self, student_id: int, semester: str) -> int:
         row = self.connect().execute(
             "SELECT COALESCE(SUM(c.credits), 0) AS total FROM enrollments e "
             "JOIN courses c ON c.code = e.course_code "
-            "WHERE e.student_id = ? AND e.semester = ? AND e.status IN ('active','completed')",
-            (student_id, semester)).fetchone()
+            "WHERE e.student_id = ? AND e.semester = ? AND e.status IN ('active','completed') "
+            "AND (e.owner = '' OR e.owner = ?)",
+            (student_id, semester, self._vis())).fetchone()
         return int(row["total"])
 
     def credits_of(self, codes: list[str]) -> int:
@@ -215,30 +231,31 @@ class Database:
         """Course codes this instance already has for the student, so the same
         registration is never counted twice when the browser also holds it."""
         rows = self.connect().execute(
-            "SELECT course_code FROM enrollments WHERE student_id = ? AND semester = ? AND status IN ('active','completed')",
-            (student_id, semester)).fetchall()
+            "SELECT course_code FROM enrollments WHERE student_id = ? AND semester = ? "
+            "AND status IN ('active','completed') AND (owner = '' OR owner = ?)",
+            (student_id, semester, self._vis())).fetchall()
         return {r["course_code"] for r in rows}
 
     def passed_courses(self, student_id: int) -> list[str]:
         rows = self.connect().execute(
             "SELECT DISTINCT course_code FROM enrollments "
-            "WHERE student_id = ? AND grade IS NOT NULL AND grade <> 'F'",
-            (student_id,)).fetchall()
+            "WHERE student_id = ? AND grade IS NOT NULL AND grade <> 'F' AND (owner = '' OR owner = ?)",
+            (student_id, self._vis())).fetchall()
         return [r["course_code"] for r in rows]
 
     def transcript(self, student_id: int) -> list[sqlite3.Row]:
         return self.connect().execute(
             "SELECT e.semester, e.course_code, c.title, c.credits, e.grade, e.status "
             "FROM enrollments e JOIN courses c ON c.code = e.course_code "
-            "WHERE e.student_id = ? AND e.status IN ('completed', 'active') "
-            "ORDER BY e.semester, e.course_code", (student_id,)).fetchall()
+            "WHERE e.student_id = ? AND e.status IN ('completed', 'active') AND (e.owner = '' OR e.owner = ?) "
+            "ORDER BY e.semester, e.course_code", (student_id, self._vis())).fetchall()
 
     def graded_rows(self, student_id: int) -> list[sqlite3.Row]:
         return self.connect().execute(
             "SELECT c.credits, e.grade FROM enrollments e "
             "JOIN courses c ON c.code = e.course_code "
-            "WHERE e.student_id = ? AND e.grade IS NOT NULL",
-            (student_id,)).fetchall()
+            "WHERE e.student_id = ? AND e.grade IS NOT NULL AND (e.owner = '' OR e.owner = ?)",
+            (student_id, self._vis())).fetchall()
 
     def seats_report(self, semester: str) -> list[sqlite3.Row]:
         return self.connect().execute(
@@ -252,4 +269,5 @@ class Database:
             "SELECT c.code, c.title, c.day, c.start_time, c.end_time "
             "FROM enrollments e JOIN courses c ON c.code = e.course_code "
             "WHERE e.student_id = ? AND e.semester = ? AND e.status = 'active' "
-            "ORDER BY c.day, c.start_time", (student_id, semester)).fetchall()
+            "AND (e.owner = '' OR e.owner = ?) ORDER BY c.day, c.start_time",
+            (student_id, semester, self._vis())).fetchall()

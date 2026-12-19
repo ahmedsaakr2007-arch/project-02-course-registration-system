@@ -74,7 +74,8 @@ class CourseGateTestCase(unittest.TestCase):
         self.service.add_course("YY100", "One more", 3, 30, 100, "Thu", "16:00", "17:00", dept="Computer Science")
         with self.assertRaises(ValidationError) as ctx:
             self.service.enroll(heavy.id, "YY100", CURRENT)
-        self.assertEqual(ctx.exception.message, "Credit limit is 18 hours")
+        self.assertEqual(ctx.exception.rule, "R3")
+        self.assertIn("18", ctx.exception.message)
 
     def test_same_course_twice_in_one_semester_is_rejected(self):
         self.service.enroll(self.sara.id, "CS210", CURRENT)

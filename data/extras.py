@@ -23,6 +23,14 @@ class ExtraStore:
     def conn(self) -> sqlite3.Connection:
         return self.db.connect()
 
+    def _vis(self) -> str:
+        """The visitor making this request; '' when nobody is signed in."""
+        try:
+            import tenancy
+        except Exception:
+            return ""
+        return tenancy.current()
+
     def _run(self, sql: str, params: tuple = ()) -> int:
         cur = self.conn.execute(sql, params)
         self.conn.commit()
@@ -58,29 +66,34 @@ class ExtraStore:
             "LEFT JOIN instructors i ON i.id = c.instructor_id ORDER BY c.code"))
 
     def set_student_profile(self, student_id: int, email: str, major: str, advisor_id: int | None) -> None:
-        self._run("UPDATE students SET email = ?, major = ?, advisor_id = ? WHERE id = ?",
-                  (email, major, advisor_id, student_id))
+        self._run("UPDATE students SET email = ?, major = ?, advisor_id = ? WHERE id = ? "
+                  "AND (owner = '' OR owner = ?)", (email, major, advisor_id, student_id, self._vis()))
 
     def set_hold(self, student_id: int, reason: str | None) -> None:
-        self._run("UPDATE students SET hold = ? WHERE id = ?", (reason, student_id))
+        self._run("UPDATE students SET hold = ? WHERE id = ? AND (owner = '' OR owner = ?)",
+                  (reason, student_id, self._vis()))
 
     def student_full(self, student_id: int) -> dict | None:
         row = self.conn.execute(
             "SELECT s.*, i.name AS advisor, i.email AS advisor_email, i.office AS advisor_office "
-            "FROM students s LEFT JOIN instructors i ON i.id = s.advisor_id WHERE s.id = ?", (student_id,)).fetchone()
+            "FROM students s LEFT JOIN instructors i ON i.id = s.advisor_id "
+            "WHERE s.id = ? AND (s.owner = '' OR s.owner = ?)", (student_id, self._vis())).fetchone()
         return dict(row) if row else None
 
     def students_full(self) -> list[dict]:
         return _rows(self.conn.execute(
             "SELECT s.*, i.name AS advisor FROM students s LEFT JOIN instructors i ON i.id = s.advisor_id "
-            "ORDER BY s.name"))
+            "WHERE (s.owner = '' OR s.owner = ?) ORDER BY s.name", (self._vis(),)))
 
     def gpa_rank(self, student_id: int) -> tuple[int, int]:
         """(students with a higher GPA, students with a GPA) for the percentile ring."""
-        mine = self.conn.execute("SELECT gpa FROM students WHERE id = ?", (student_id,)).fetchone()
-        total = self.conn.execute("SELECT COUNT(*) AS n FROM students WHERE gpa > 0").fetchone()["n"]
-        better = self.conn.execute("SELECT COUNT(*) AS n FROM students WHERE gpa > ?",
-                                   (mine["gpa"] if mine else 0,)).fetchone()["n"]
+        vis = self._vis()
+        mine = self.conn.execute("SELECT gpa FROM students WHERE id = ? AND (owner = '' OR owner = ?)",
+                                 (student_id, vis)).fetchone()
+        total = self.conn.execute("SELECT COUNT(*) AS n FROM students WHERE gpa > 0 "
+                                  "AND (owner = '' OR owner = ?)", (vis,)).fetchone()["n"]
+        better = self.conn.execute("SELECT COUNT(*) AS n FROM students WHERE gpa > ? AND (owner = '' OR owner = ?)",
+                                   (mine["gpa"] if mine else 0, vis)).fetchone()["n"]
         return int(better), int(total)
 
     def add_waitlist(self, student_id: int, code: str, semester: str) -> int:
@@ -94,12 +107,15 @@ class ExtraStore:
     def waitlist_for_course(self, code: str, semester: str) -> list[dict]:
         return _rows(self.conn.execute(
             "SELECT w.*, s.name FROM waitlist w JOIN students s ON s.id = w.student_id "
-            "WHERE w.course_code = ? AND w.semester = ? ORDER BY w.joined_at, w.id", (code, semester)))
+            "WHERE w.course_code = ? AND w.semester = ? AND (s.owner = '' OR s.owner = ?) "
+            "ORDER BY w.joined_at, w.id", (code, semester, self._vis())))
 
     def waitlist_for_student(self, student_id: int, semester: str) -> list[dict]:
         rows = _rows(self.conn.execute(
             "SELECT w.*, c.title FROM waitlist w JOIN courses c ON c.code = w.course_code "
-            "WHERE w.student_id = ? AND w.semester = ? ORDER BY w.joined_at", (student_id, semester)))
+            "JOIN students s ON s.id = w.student_id "
+            "WHERE w.student_id = ? AND w.semester = ? AND (s.owner = '' OR s.owner = ?) "
+            "ORDER BY w.joined_at", (student_id, semester, self._vis())))
         for row in rows:
             ahead = self.conn.execute(
                 "SELECT COUNT(*) AS n FROM waitlist WHERE course_code = ? AND semester = ? AND id < ?",
@@ -133,7 +149,8 @@ class ExtraStore:
             "     AND e.student_id = ? AND e.status IN ('active','completed') "
             "JOIN courses c ON c.code = a.course_code "
             "LEFT JOIN submissions s ON s.assignment_id = a.id AND s.student_id = ? "
-            "WHERE a.semester = ? ORDER BY a.due_date, a.id", (student_id, student_id, semester)))
+            "WHERE a.semester = ? AND (e.owner = '' OR e.owner = ?) ORDER BY a.due_date, a.id",
+            (student_id, student_id, semester, self._vis())))
 
     def submission(self, assignment_id: int, student_id: int) -> dict | None:
         row = self.conn.execute("SELECT * FROM submissions WHERE assignment_id = ? AND student_id = ?",
@@ -152,7 +169,8 @@ class ExtraStore:
     def submissions_for_assignment(self, assignment_id: int) -> list[dict]:
         return _rows(self.conn.execute(
             "SELECT s.*, st.name FROM submissions s JOIN students st ON st.id = s.student_id "
-            "WHERE s.assignment_id = ? ORDER BY st.name", (assignment_id,)))
+            "WHERE s.assignment_id = ? AND (st.owner = '' OR st.owner = ?) ORDER BY st.name",
+            (assignment_id, self._vis())))
 
     def notify(self, student_id: int | None, kind: str, title: str, body: str = "") -> int:
         return self._run("INSERT INTO notifications (student_id, kind, title, body) VALUES (?,?,?,?)",
@@ -160,8 +178,9 @@ class ExtraStore:
 
     def notifications(self, student_id: int, limit: int = 60) -> list[dict]:
         return _rows(self.conn.execute(
-            "SELECT * FROM notifications WHERE student_id = ? OR student_id IS NULL "
-            "ORDER BY created_at DESC, id DESC LIMIT ?", (student_id, limit)))
+            "SELECT * FROM notifications WHERE (student_id = ? OR student_id IS NULL) "
+            "AND (student_id IS NULL OR COALESCE((SELECT owner FROM students WHERE id = notifications.student_id), '') IN ('', ?)) "
+            "ORDER BY created_at DESC, id DESC LIMIT ?", (student_id, self._vis(), limit)))
 
     def mark_read(self, student_id: int, notification_id: int | None) -> None:
         if notification_id:
@@ -196,21 +215,25 @@ class ExtraStore:
 
     def grade_distribution(self) -> list[dict]:
         return _rows(self.conn.execute("SELECT grade AS label, COUNT(*) AS value FROM enrollments "
-                                       "WHERE grade IS NOT NULL GROUP BY grade"))
+                                       "WHERE grade IS NOT NULL AND (owner = '' OR owner = ?) GROUP BY grade",
+                                       (self._vis(),)))
 
     def enrollment_by_level(self, semester: str) -> list[dict]:
         return _rows(self.conn.execute(
             "SELECT c.level AS label, COUNT(*) AS value FROM enrollments e JOIN courses c ON c.code = e.course_code "
-            "WHERE e.semester = ? AND e.status IN ('active','completed') GROUP BY c.level ORDER BY c.level", (semester,)))
+            "WHERE e.semester = ? AND e.status IN ('active','completed') AND (e.owner = '' OR e.owner = ?) "
+            "GROUP BY c.level ORDER BY c.level", (semester, self._vis())))
 
     def enrollment_by_day(self, semester: str) -> list[dict]:
         return _rows(self.conn.execute(
             "SELECT c.day AS label, COUNT(*) AS value FROM enrollments e JOIN courses c ON c.code = e.course_code "
-            "WHERE e.semester = ? AND e.status = 'active' GROUP BY c.day", (semester,)))
+            "WHERE e.semester = ? AND e.status = 'active' AND (e.owner = '' OR e.owner = ?) "
+            "GROUP BY c.day", (semester, self._vis())))
 
     def dropped_count(self, semester: str) -> int:
-        return int(self.conn.execute("SELECT COUNT(*) AS n FROM enrollments WHERE semester = ? AND status = 'dropped'",
-                                     (semester,)).fetchone()["n"])
+        return int(self.conn.execute("SELECT COUNT(*) AS n FROM enrollments WHERE semester = ? "
+                                     "AND status = 'dropped' AND (owner = '' OR owner = ?)",
+                                     (semester, self._vis())).fetchone()["n"])
 
     def assignment_stats(self, semester: str) -> dict:
         row = self.conn.execute(
@@ -222,4 +245,4 @@ class ExtraStore:
         return _rows(self.conn.execute(
             "SELECT e.semester AS label, c.credits AS credits, e.grade AS grade FROM enrollments e "
             "JOIN courses c ON c.code = e.course_code WHERE e.student_id = ? AND e.grade IS NOT NULL "
-            "ORDER BY e.semester", (student_id,)))
+            "AND (e.owner = '' OR e.owner = ?) ORDER BY e.semester", (student_id, self._vis())))

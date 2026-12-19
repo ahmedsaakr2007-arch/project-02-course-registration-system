@@ -35,6 +35,7 @@ CREATE TABLE students (
     advisor_id INTEGER          REFERENCES instructors(id) ON DELETE SET NULL,
     hold       TEXT,                       -- R13: reason of a registration hold, NULL when none
     required_credits INTEGER NOT NULL DEFAULT 120,
+    owner      TEXT    NOT NULL DEFAULT '',  -- '' = the demo's own data, else a visitor id
     CHECK (length(trim(name)) > 1)
 );
 
@@ -70,7 +71,8 @@ CREATE TABLE enrollments (
                 CHECK (status IN ('active', 'dropped', 'completed')),
     grade       TEXT             CHECK (grade IS NULL OR grade IN
                 ('A','A-','B+','B','B-','C+','C','C-','D','F')),
-    enrolled_at TEXT    NOT NULL DEFAULT (datetime('now'))
+    enrolled_at TEXT    NOT NULL DEFAULT (datetime('now')),
+    owner       TEXT    NOT NULL DEFAULT ''   -- '' = the demo's own data, else a visitor id
 );
 
 -- R4: a student cannot hold the same course twice in one semester.

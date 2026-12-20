@@ -110,10 +110,12 @@
       all.slice(0, 6).forEach(function (s) { chips.appendChild(h('button', {type: 'button', onclick: function () { enter({role: 'student', id: s.id, name: s.name}); }}, s.name + ' (' + s.id + ')')); });
     });
     g.appendChild(h('section', {class: 'gate-left'}, h('div', null, h('div', {class: 'gate-badge'}, K.icon('cap', 84)), h('h1', null, 'Student Registration System'), h('p', null, 'Courses, grades, assignments and your timetable in one place.')),
-      h('div', {class: 'reg'}, h('span', null, 'Registrar staff?'), h('button', {class: 'btn', type: 'button', onclick: function () { enter({role: 'staff', name: 'Registrar office'}); }}, 'Open registrar office'))));
+      h('div', {class: 'reg'}, h('span', null, 'Registrar staff?'), h('button', {class: 'btn', type: 'button', onclick: function () { enter({role: 'staff', name: 'Registrar office'}); }}, 'Open registrar office'),
+        h('small', {class: 'demo-note'}, 'Demonstration build with sample data.'))));
     g.appendChild(h('section', {class: 'gate-right'}, h('div', {class: 'gate-tools'}, K.langPicker(), K.themeButton()), h('h2', null, 'Login Account'), h('p', {class: 'sub'}, 'Sign in to continue your progress'),
       K.field('Student ID', id), h('button', {class: 'btn primary', type: 'button', onclick: signIn}, 'Sign in'),
-      h('div', null, h('p', {class: 'muted', style: {marginBottom: '8px'}}, 'Demo students'), chips)));
+      h('div', null, h('p', {class: 'muted', style: {marginBottom: '8px'}}, 'Demo students'), chips,
+        h('p', {class: 'demo-note'}, 'This is a demonstration build with sample data. No real institution, enrolment or student records are involved.'))));
   }
 
   /* -------------------------------------------------------------- portal */

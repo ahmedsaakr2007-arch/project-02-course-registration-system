@@ -207,3 +207,27 @@ body { background: var(--page-bg) fixed; }
 @media (max-width: 720px) {
   .tbl-hint { display: block; margin: 0 0 6px; font-size: 12.5px; color: var(--muted); }
 }
+
+/* ---------------------------------------------------------------- house standard pass
+   Quiet demo notice where the person acts, 44px targets, 14px text floor, no overflow. */
+.demo-note { font-size: 14px; line-height: 1.45; color: var(--muted, #5b6070); margin: 10px 0 0; max-width: 46ch; }
+.gate-left .reg .demo-note { text-align: center; margin-top: 4px; }
+
+/* the registrar card stays inside its column */
+.gate-left .reg { width: 100%; margin-inline: 0; }
+
+/* 44px targets */
+select.lang, .icon-btn, .btn, .gate-right .chips button, .chips button { min-height: 44px; }
+.icon-btn { width: 44px; height: 44px; flex: 0 0 auto; }
+select.lang { font-size: 14px; padding-block: 8px; }
+.chips button { padding: 10px 16px; border-radius: 999px; }
+
+/* 14px text floor */
+.field-label { font-size: 14px; }
+.chips button { font-size: 14px; }
+.gate-left .reg small, .reg small { font-size: 14px; }
+.gate-right p.muted, .muted { font-size: 14px; }
+
+.demo button { min-height: 44px; font-size: 14px; padding: 10px 16px; }
+
+.gate-left .reg .demo-note { color: rgba(255, 255, 255, .82); }

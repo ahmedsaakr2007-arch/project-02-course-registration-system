@@ -15,9 +15,11 @@ Pages builds this project from git. Pushing to `main` deploys the site; nobody n
   (Settings -> Functions -> D1 database bindings). Set `SESSION_SECRET` as an encrypted
   environment variable so visitor cookies stay valid across deployments; without it each
   isolate falls back to a fixed development secret.
-- First-time data load, run once from any machine holding the account token:
-  `npx wrangler d1 execute coursegate --remote --file=cloudflare/schema.sql`
-  then `... --file=cloudflare/seed.sql`.
+- First-time data load: the schema goes in from the D1 console in the dashboard (paste `schema.sql`),
+  and the demo data loads itself. `functions/seed-data.js` carries the app's own seed as 1,250 statements;
+  `GET /api/_seed?key=<SEED_KEY>` inserts them in batches of 40 (a batch counts as one query, so it stays
+  well inside the 1,000-per-invocation limit). It refuses unless `SEED_KEY` matches, and it refuses once
+  the students table has rows, so it cannot run twice.
 
 ## What it costs
 

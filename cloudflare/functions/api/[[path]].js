@@ -743,6 +743,24 @@ export async function onRequest(context) {
   const { request, env } = context;
   const url = new URL(request.url);
   const path = url.pathname.replace(/\/+$/, "") || "/";
+
+  // One-time data load. Guarded by SEED_KEY, refuses once the database has students,
+  // and runs the seed as batches so it stays inside the per-invocation query limit.
+  if (path === "/api/_seed") {
+    if (!env.SEED_KEY || url.searchParams.get("key") !== env.SEED_KEY) return jsonOut({ error: "Not found" }, 404);
+    const have = await one(env, "SELECT COUNT(*) AS n FROM students");
+    if (have && Number(have.n) > 0) return jsonOut({ seeded: false, students: Number(have.n) });
+    const { SEED_STATEMENTS } = await import("../seed-data.js");
+    let done = 0;
+    for (let i = 0; i < SEED_STATEMENTS.length; i += 40) {
+      const chunk = SEED_STATEMENTS.slice(i, i + 40).map(sql => env.DB.prepare(sql));
+      await env.DB.batch(chunk);
+      done += chunk.length;
+    }
+    const after = await one(env, "SELECT COUNT(*) AS n FROM students");
+    return jsonOut({ seeded: true, statements: done, students: Number(after ? after.n : 0) });
+  }
+
   const method = request.method.toUpperCase();
   const secret = env.SESSION_SECRET || "coursegate-local-dev-secret";
   const { vid, minted } = await visitorOf(request, secret);

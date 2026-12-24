@@ -8,6 +8,15 @@ Each line carries a status: fixed in this build, disputed with the reason, or ou
 
 2. **The README had no screenshots** (change list 17.1). Fixed: four images with captions, the course catalog, a blocked registration with its reason, the student timetable, and the registrar course list filtered by department.
 
+## Open, known gaps
+
+- **Identity is a per-browser cookie, so a second device is a separate sandbox.** The Cloudflare build
+  keeps the Python app's model: a signed cookie names the visitor and every record is stamped with it.
+  An enrolment is written to D1 and survives a reload, but a student opening the site on a phone and a
+  laptop sees two different sandboxes. What it would take: a `users`/`sessions` table, a login flow
+  (password or emailed magic link), and the visitor id replaced by the signed-in student's id in the
+  tenancy filter. Not built, not sold around.
+
 ## Out of scope, with the reason
 
 3. **The repo ships `__pycache__` folders with committed `.pyc` files.** Out of scope: repository hygiene, unrelated to this change list. The zip leaves them out.

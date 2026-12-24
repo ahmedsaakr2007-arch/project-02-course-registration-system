@@ -11,12 +11,14 @@ Pages builds this project from git. Pushing to `main` deploys the site; nobody n
 
 - Pages project: root directory `cloudflare`, no build command, output directory `public`.
 - Functions are picked up from `cloudflare/functions/` automatically.
-- D1: one database named `coursegate`, bound to the Pages project as `DB`
+- D1: one database named `coursegate`, id `3bf78001-4a95-4ace-87b6-7cf26895d05f`, bound as `DB` through
+  `wrangler.toml` in this directory (Pages reads it on every build)
   (Settings -> Functions -> D1 database bindings). Set `SESSION_SECRET` as an encrypted
   environment variable so visitor cookies stay valid across deployments; without it each
   isolate falls back to a fixed development secret.
-- First-time data load: the schema goes in from the D1 console in the dashboard (paste `schema.sql`),
-  and the demo data loads itself. `functions/seed-data.js` carries the app's own seed as 1,250 statements;
+- First-time data load, both guarded by `SEED_KEY` and both refusing to run twice:
+  `GET /api/_schema?key=<SEED_KEY>` creates the tables (`functions/schema-data.js`, from `data/schema.sql`),
+  then `GET /api/_seed?key=<SEED_KEY>` loads the demo data. `functions/seed-data.js` carries the app's own seed as 1,250 statements;
   `GET /api/_seed?key=<SEED_KEY>` inserts them in batches of 40 (a batch counts as one query, so it stays
   well inside the 1,000-per-invocation limit). It refuses unless `SEED_KEY` matches, and it refuses once
   the students table has rows, so it cannot run twice.

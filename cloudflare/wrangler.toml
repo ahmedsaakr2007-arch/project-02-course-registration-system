@@ -5,4 +5,4 @@ compatibility_date = "2026-12-01"
 [[d1_databases]]
 binding = "DB"
 database_name = "coursegate"
-database_id = "local-dev-placeholder"
+database_id = "3bf78001-4a95-4ace-87b6-7cf26895d05f"

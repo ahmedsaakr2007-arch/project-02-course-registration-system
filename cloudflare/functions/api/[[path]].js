@@ -746,6 +746,17 @@ export async function onRequest(context) {
 
   // One-time data load. Guarded by SEED_KEY, refuses once the database has students,
   // and runs the seed as batches so it stays inside the per-invocation query limit.
+  if (path === "/api/_schema") {
+    if (!env.SEED_KEY || url.searchParams.get("key") !== env.SEED_KEY) return jsonOut({ error: "Not found" }, 404);
+    const have = await one(env, "SELECT COUNT(*) AS n FROM sqlite_master WHERE type='table' AND name='students'");
+    if (have && Number(have.n) > 0) return jsonOut({ created: false, note: "tables already exist" });
+    const { SCHEMA_STATEMENTS } = await import("../schema-data.js");
+    for (let i = 0; i < SCHEMA_STATEMENTS.length; i += 20) {
+      await env.DB.batch(SCHEMA_STATEMENTS.slice(i, i + 20).map(sql => env.DB.prepare(sql)));
+    }
+    return jsonOut({ created: true, statements: SCHEMA_STATEMENTS.length });
+  }
+
   if (path === "/api/_seed") {
     if (!env.SEED_KEY || url.searchParams.get("key") !== env.SEED_KEY) return jsonOut({ error: "Not found" }, 404);
     const have = await one(env, "SELECT COUNT(*) AS n FROM students");

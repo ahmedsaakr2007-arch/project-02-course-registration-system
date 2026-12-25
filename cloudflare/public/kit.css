@@ -26,6 +26,11 @@ a { color: var(--accent); }
 .icon-btn:hover { background: var(--head); color: var(--ink); }
 .icon-btn[disabled] { opacity: .35; cursor: default; }
 button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, a:focus-visible { outline: 3px solid var(--ring); outline-offset: 1px; }
+/* focus: two rings, checked against the surface behind them (Design's CourseGate pair) */
+.btn:focus-visible, .chip:focus-visible, .slot:focus-visible, .cal .day:focus-visible, .demo button:focus-visible {
+  outline: none; box-shadow: 0 0 0 2px var(--focus-inner), 0 0 0 4px var(--focus-outer); }
+.band :focus-visible, .gate-left :focus-visible { outline: none; box-shadow: 0 0 0 2px var(--focus-outer), 0 0 0 4px var(--focus-inner); }
+
 
 /* forms */
 .field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }

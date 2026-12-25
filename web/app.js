@@ -283,7 +283,7 @@
     var box = h('div'); root.appendChild(box); K.loading(box);
     load('grades?sid=' + sid()).then(function (g) {
       K.clear(box); var tr = g.transcript;
-      box.appendChild(h('div', {class: 'grid cols-3', style: {marginBottom: '18px'}}, K.stat('chart', 'GPA', tr.gpa.toFixed(2), null, '#3a35b1'), K.stat('cap', 'Credits earned', String(tr.credits), null, '#15803d'), K.stat('file', 'Courses this term', String(g.current.length), null, '#a50f36')));
+      box.appendChild(h('div', {class: 'grid cols-3', style: {marginBottom: '18px'}}, K.stat('chart', 'GPA', tr.gpa.toFixed(2), null, '#0056D2'), K.stat('cap', 'Credits earned', String(tr.credits), null, '#15803d'), K.stat('file', 'Courses this term', String(g.current.length), null, '#0043A4')));
       box.appendChild(K.card('This semester', g.current.length ? h('div', {class: 'grades'}, g.current.map(function (c) {
         var v = c.percent === null ? null : c.percent / 10;
         return h('div', {class: 'grade-row'}, h('span', null, h('b', null, c.code), ' - ' + c.title, h('small', {class: 'muted'}, ' (' + c.graded + '/' + c.total + ' graded)')),
@@ -365,9 +365,9 @@
     var box = h('div'); root.appendChild(box); K.loading(box);
     load('registrar').then(function (r) {
       K.clear(box);
-      box.appendChild(h('div', {class: 'grid cols-4', style: {marginBottom: '18px'}}, K.stat('users', 'Students', K.num(r.students), null, '#3a35b1'), K.stat('book', 'Courses', K.num(r.courses), 'Week ' + r.week, '#a50f36'),
+      box.appendChild(h('div', {class: 'grid cols-4', style: {marginBottom: '18px'}}, K.stat('users', 'Students', K.num(r.students), null, '#0056D2'), K.stat('book', 'Courses', K.num(r.courses), 'Week ' + r.week, '#0043A4'),
         K.stat('chart', 'Seats filled', r.fill + '%', r.enrolled + ' of ' + r.capacity, '#15803d'), K.stat('clock', 'On waiting lists', K.num(r.waiting), r.holds + ' holds', '#c2410c')));
-      var lv = r.by_level.map(function (x, i) { return {label: x.label, value: x.value, color: ['#3a35b1', '#a50f36', '#15803d', '#c2410c'][i % 4]}; });
+      var lv = r.by_level.map(function (x, i) { return {label: x.label, value: x.value, color: ['#0056D2', '#0E7490', '#15803D', '#B45309'][i % 4]}; });
       box.appendChild(h('div', {class: 'grid cols-3'}, K.card('Registrations by level', h('div', null, K.donut(lv), K.legend(lv))),
         K.card('Classes per day', K.bars(r.by_day.slice().sort(function (a, b) { return DAYS.indexOf(a.label) - DAYS.indexOf(b.label); }).map(function (x) { return {label: x.label, value: x.value}; }))),
         K.card('Final grade distribution', K.bars(r.grades.map(function (x) { return {label: x.label, value: x.value}; })))));

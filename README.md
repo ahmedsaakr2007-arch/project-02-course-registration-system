@@ -2,9 +2,11 @@
 
 ## Hosted demo
 Live at https://coursegate-two.vercel.app/ - no install.
-The hosted demo seeds its database per instance, so it shows the screens with made-up
-data and keeps your own choices in your browser.
-Nothing is charged; registrations you make are kept in your browser.
+The hosted demo keeps its data in one shared database (Turso, reached over HTTPS), so a
+registration you make is written to the server and is still there when you come back,
+whichever serverless instance answers. It is stamped with a per-browser visitor id, so it
+stays yours: another visitor opening the same link does not see it.
+Nothing is charged and no place is reserved.
 Running it locally gives the desktop window and a real SQLite file in the project folder.
 Every name, record and grade in the demo is invented.
 

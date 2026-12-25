@@ -17,75 +17,10 @@
   function sid() { var s = session(); return s && s.id; }
   function isStaff() { var s = session(); return !!(s && s.role === 'staff'); }
   function go(p) { location.hash = '#/' + p; }
-  /* ---- the visitor's own registrations, held in this browser ----
-     Vercel runs several instances of this demo and each has its own copy of the
-     seed, so a registration written by one request can vanish from the next.
-     The browser keeps what the visitor registered, and every screen reads
-     through withLocal() below, so no two screens can disagree. */
-  var LKEY = 'cg_local_v1';
-  function lstore() { try { return JSON.parse(localStorage.getItem(LKEY) || '{}'); } catch (e) { return {}; } }
-  function lsave(s) { try { localStorage.setItem(LKEY, JSON.stringify(s)); } catch (e) {} }
-  function mine() { var s = lstore(), k = String(sid()); return (s.regs || {})[k] || []; }
-  function mineCredits() { var s = lstore(), k = String(sid()); return (s.credits || {})[k]; }
-  function keepReg(row, creditsNow) {
-    var s = lstore(), k = String(sid());
-    s.regs = s.regs || {}; s.regs[k] = s.regs[k] || [];
-    if (!s.regs[k].some(function (r) { return r.code === row.code; })) s.regs[k].push(row);
-    if (typeof creditsNow === 'number') { s.credits = s.credits || {}; s.credits[k] = creditsNow; }
-    lsave(s);
-  }
-  function forgetReg(code) {
-    var s = lstore(), k = String(sid());
-    s.regs = s.regs || {};
-    s.regs[k] = (s.regs[k] || []).filter(function (r) { return r.code !== code; });
-    lsave(s);
-  }
-  function withLocal(r) {
-    var regs = mine(); if (!regs.length) return r;
-    var codes = regs.map(function (x) { return x.code; });
-    var credits = mineCredits();
-    if (Array.isArray(r)) {
-      r.forEach(function (row) { if (codes.indexOf(row.code) >= 0) { row.state = 'registered'; } });
-      return r;
-    }
-    if (!r) return r;
-    /* which of the browser's registrations the server does not know about */
-    function missingIn(list, key) {
-      var have = {};
-      (list || []).forEach(function (x) { have[x[key]] = 1; });
-      return regs.filter(function (x) { return !have[x.code]; });
-    }
-    var goneSessions = r.sessions ? missingIn(r.sessions, 'code') : [];
-    if (r.sessions) {
-      goneSessions.forEach(function (x) {
-        r.sessions.push({code: x.code, title: x.title, day: x.day || 0, start_time: x.start_time || '', end_time: x.end_time || '', room: x.room || '', mine: true});
-      });
-    }
-    if (r.transcript && r.current) {
-      var gone = missingIn(r.current, 'code');
-      gone.forEach(function (x) {
-        r.current.push({code: x.code, title: x.title, graded: 0, total: 0, percent: null, letter: ''});
-        var term = Object.keys(r.terms || {}).sort().pop();
-        if (term) r.terms[term].push({course_code: x.code, title: x.title, credits: x.credits || 0, grade: null, status: 'in progress'});
-      });
-      if (gone.length && typeof r.transcript.credits === 'number') {
-        r.transcript.credits += gone.reduce(function (a, x) { return a + (x.credits || 0); }, 0);
-      }
-    }
-    if (r.load) {
-      /* The header has to agree with the rows under it. The server's own count
-         only knows the registrations that landed on that instance, so add the
-         browser-held ones it has never seen, and nothing else: a max() of the two
-         numbers is what made the header read 15 while the table listed 21. */
-      var known = {};
-      (r.sessions || []).forEach(function (x) { known[x.code] = 1; });
-      var unseen = regs.filter(function (x) { return !known[x.code]; })
-        .reduce(function (a, x) { return a + (x.credits || 0); }, 0);
-      r.load.credits = (r.load.credits || 0) + unseen;
-    }
-    return r;
-  }
-  function load(path) { return A(path).then(withLocal).catch(function (e) { K.fail(e); throw e; }); }
+  /* Every screen reads the server. The registration is a row in the shared
+     database, so a reload, another instance or another tab all show the same
+     thing, and nothing has to be folded in from this browser. */
+  function load(path) { return A(path).catch(function (e) { K.fail(e); throw e; }); }
   function post(path, body, ok) { return A(path, body).then(function (r) { if (ok) K.toast(ok); K.refresh(); refreshBadge(); return r; }).catch(K.fail); }
   function title(t, sub, actions) { return h('div', {class: 'page-title'}, h('div', null, h('h2', null, t), sub ? h('p', null, sub) : null), actions ? h('div', {class: 'row'}, actions) : null); }
   function hue(code) { var n = 0; for (var i = 0; i < code.length; i++) n += code.charCodeAt(i) * (i + 3); return 'c' + (n % 8); }
@@ -288,10 +223,9 @@
     }
   }
   function enrollNow(c, btn) {
-    A('enroll', {sid: sid(), code: c.code, held: mine().map(function (x) { return x.code; })}).then(function (r) {
+    A('enroll', {sid: sid(), code: c.code, held: []}).then(function (r) {
       K.toast('Registered for ' + c.code);
       if (btn && btn.parentNode) btn.parentNode.replaceChild(K.badge('Registered', 'ok'), btn);
-      keepReg({code: c.code, title: c.title, credits: c.credits, day: c.day, start_time: c.start_time, end_time: c.end_time, room: c.room}, r && r.load ? r.load.credits : undefined);
       applyEnroll(r);
       /* Re-read the list, so a course that no longer fits stops offering Register
          the moment the credits move instead of only refusing when it is clicked. */
@@ -301,8 +235,6 @@
 
   function drawMine(box) {
     load('grades?sid=' + sid()).then(function (g) {
-      /* load(), not A(): the timetable has to fold in what this browser
-         registered, the same way every other screen does. */
       load('timetable?sid=' + sid()).then(function (t) {
         var rows = t.sessions;
         box.appendChild(K.card('My registered courses (' + t.load.credits + ' / ' + t.load.max + ' credits)', rows.length ? K.table({cols: [
@@ -314,7 +246,7 @@
   function dropCourse(r) { load('enrollment?sid=' + sid() + '&code=' + r.code).then(function (e) { confirmDrop(r, e.id); }); }
   function confirmDrop(r, enrollmentId) {
     K.confirm('Drop ' + r.code + '?', 'The seat goes to the next student on the waiting list. This works until the end of week 2 and only if you stay full-time.', 'Drop course', function () {
-      forgetReg(r.code); post('drop', {id: enrollmentId}, 'Course dropped');
+      post('drop', {id: enrollmentId}, 'Course dropped');
     }, true);
   }
 

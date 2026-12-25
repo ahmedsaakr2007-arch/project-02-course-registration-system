@@ -16,7 +16,7 @@
   function setSession(s) { if (s) localStorage.setItem(SKEY, JSON.stringify(s)); else localStorage.removeItem(SKEY); }
   function sid() { var s = session(); return s && s.id; }
   function isStaff() { var s = session(); return !!(s && s.role === 'staff'); }
-  function go(p) { location.hash = '#/' + p; }
+  function go(p) { history.pushState({}, '', '/' + String(p).replace(/^\/+/, '')); K.refresh(); }
   /* Every screen reads the server. The registration is a row in the shared
      database, so a reload, another instance or another tab all show the same
      thing, and nothing has to be folded in from this browser. */
@@ -35,7 +35,7 @@
   function showGate() {
     $('#portal').hidden = true; var g = $('#gate'); g.hidden = false; K.clear(g);
     var id = K.input({type: 'text', placeholder: 'For example 3', inputmode: 'numeric', 'aria-label': 'Student ID'}), chips = h('div', {class: 'demo'});
-    function enter(s) { setSession(s); g.hidden = true; location.hash = s.role === 'staff' ? '#/office' : '#/dashboard'; K.refresh && K.refresh(); startPortal(); }
+    function enter(s) { setSession(s); g.hidden = true; history.pushState({}, '', s.role === 'staff' ? '/office' : '/dashboard'); startPortal(); }
     function signIn() {
       var n = parseInt(id.value, 10); if (!n) { K.toast('Type your student ID', 'error'); return; }
       A('student?id=' + n).then(function (s) { enter({role: 'student', id: s.id, name: s.name}); }).catch(function () { K.toast('No student with that ID', 'error'); });
@@ -77,7 +77,7 @@
     band.appendChild(h('button', {class: 'find', type: 'button', onclick: globalSearch}, K.icon('search', 16), h('span', null, 'Search courses, students, pages'), h('kbd', null, 'Ctrl K')));
     band.appendChild(K.langPicker()); band.appendChild(K.themeButton());
     if (!isStaff()) { var dot = h('i', {id: 'bell-dot', hidden: true}); band.appendChild(h('button', {class: 'icon-btn', 'aria-label': 'Notifications', onclick: function () { go('notifications'); }}, K.icon('bell', 20), dot)); }
-    band.appendChild(h('button', {class: 'icon-btn', 'aria-label': 'Sign out', title: 'Sign out', onclick: function () { setSession(null); location.hash = ''; showGate(); }}, K.icon('logout', 20)));
+    band.appendChild(h('button', {class: 'icon-btn', 'aria-label': 'Sign out', title: 'Sign out', onclick: function () { setSession(null); history.pushState({}, '', '/'); showGate(); }}, K.icon('logout', 20)));
   }
   function buildProfile() {
     var p = $('#profile'); K.clear(p); var s = session();
@@ -86,7 +86,7 @@
     if (!isStaff()) A('student?id=' + s.id).then(function (st) { sub.textContent = 'Year ' + st.year + ' - ' + st.major; }).catch(function () {});
     var menu = h('nav', {class: 'menu', 'aria-label': 'Main'});
     (isStaff() ? STAFF_NAV : STUDENT_NAV).forEach(function (n) {
-      menu.appendChild(h('a', {href: '#/' + n[0], 'data-page': n[0]}, K.icon(n[1], 18), h('span', null, n[2]), n[0] === 'notifications' ? h('em', {id: 'nav-unread', hidden: true}, '0') : null));
+      menu.appendChild(h('a', {href: '/' + n[0], 'data-page': n[0]}, K.icon(n[1], 18), h('span', null, n[2]), n[0] === 'notifications' ? h('em', {id: 'nav-unread', hidden: true}, '0') : null));
     });
     p.appendChild(menu);
   }
@@ -156,15 +156,15 @@
         h('div', {class: 'progress', title: 'Credit load'}, h('i', {style: {width: K.pct(d.load.credits, d.load.max) + '%', background: 'var(--brand)'}}))))));
       left.appendChild(K.card('Recent Grades', d.recent_grades.length ? h('div', {class: 'grades'}, d.recent_grades.map(function (g) {
         return h('div', {class: 'grade-row'}, h('span', null, g.title), h('div', {class: 'tile ' + tileClass(g.score)}, g.score.toFixed(1))); })) : h('p', {class: 'empty'}, 'No graded work yet'),
-        h('a', {href: '#/grades', class: 'btn soft sm'}, 'All grades')));
+        h('a', {href: '/grades', class: 'btn soft sm'}, 'All grades')));
       left.appendChild(K.card('To do', d.todo.length ? h('div', {class: 'list'}, d.todo.map(function (a) {
         var n = daysFrom(a.due_date);
         return h('div', {class: 'todo-item' + (n < 0 ? ' late' : '')}, h('div', {class: 'when'}, n < 0 ? Math.abs(n) : n, h('small', null, n < 0 ? 'days late' : 'days left')), h('div', {class: 'grow'}, h('b', null, a.title), h('div', null, h('small', {class: 'muted'}, a.course_code + ' - ' + a.course_title))),
           K.btn('Submit', 'primary sm', function () { post('submit', {sid: sid(), assignment_id: a.id}, 'Submitted'); })); })) : h('p', {class: 'empty'}, 'You are all caught up'),
-        h('a', {href: '#/assignments', class: 'btn soft sm'}, 'All assignments')));
+        h('a', {href: '/assignments', class: 'btn soft sm'}, 'All assignments')));
       var today = DAYS[new Date().getDay()], mine = d.sessions.filter(function (x) { return x.day === today; });
       left.appendChild(K.card('Today', mine.length ? h('div', {class: 'list'}, mine.map(function (x) { return h('div', {class: 'cardx ' + hue(x.code)}, h('b', null, x.code + ' - ' + x.title), h('small', null, x.start_time + '-' + x.end_time)); })) : h('p', {class: 'empty'}, 'No classes today')));
-      right.appendChild(K.card('Notifications', h('div', {class: 'list'}, d.notifications.length ? d.notifications.map(noteBox) : h('p', {class: 'empty'}, 'Nothing new')), h('a', {href: '#/notifications', class: 'btn gold sm'}, 'View Older Notifications')));
+      right.appendChild(K.card('Notifications', h('div', {class: 'list'}, d.notifications.length ? d.notifications.map(noteBox) : h('p', {class: 'empty'}, 'Nothing new')), h('a', {href: '/notifications', class: 'btn gold sm'}, 'View Older Notifications')));
       if (d.waitlist.length) right.appendChild(K.card('Waiting lists', h('div', {class: 'list'}, d.waitlist.map(function (w) { return h('div', {class: 'item'}, h('div', {class: 'grow'}, h('b', null, w.course_code), h('small', null, w.title)), K.badge('#' + w.position, 'warn')); }))));
       if (d.advisor) right.appendChild(K.card('Your advisor', h('div', {class: 'cell'}, K.avatar(d.advisor, 42), h('div', null, h('b', null, d.advisor), h('small', null, s.advisor_office + ' - ' + s.advisor_email)))));
       box.appendChild(h('div', {class: 'ov'}, left, right));
@@ -503,6 +503,12 @@
   });
   PAGES = guarded;
   K.theme();
+  document.addEventListener('click', function (e) {
+    if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    var a = e.target && e.target.closest ? e.target.closest('a[href^="/"]') : null;
+    if (!a || a.target) return;
+    e.preventDefault(); go(a.getAttribute('href').replace(/^\/+/, ''));
+  });
   K.openPalette = function () {};
   if (session()) startPortal(); else showGate();
 })();

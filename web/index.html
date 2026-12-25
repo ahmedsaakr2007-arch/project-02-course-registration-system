@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>CourseGate - Student portal</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%233a35b1'/%3E%3Cpath d='M4 12l12-6 12 6-12 6zM9 15v6c0 2 3 4 7 4s7-2 7-4v-6' fill='none' stroke='white' stroke-width='2'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="kit.css">
-<link rel="stylesheet" href="theme.css">
+<link rel="stylesheet" href="/kit.css">
+<link rel="stylesheet" href="/theme.css">
 <script>(function(){try{var m=localStorage.getItem('app_theme')||'system';var d=m==='dark'||(m==='system'&&matchMedia('(prefers-color-scheme: dark)').matches);if(d)document.documentElement.classList.add('dark');}catch(e){}})();</script>
 </head>
 <body>
@@ -18,10 +18,16 @@
     <aside class="profile no-print" id="profile"></aside>
     <main id="main" class="main"></main>
   </div>
+  <footer class="ftr no-print" id="ftr">
+    <span><b>CourseGate</b> &middot; student portal and registrar office</span>
+    <span class="muted">Demo: every course, student and grade here is invented, and nothing you do is sent to anyone.</span>
+    <nav aria-label="Footer"><a href="/dashboard">Dashboard</a><a href="/catalog">Courses</a><a href="/grades">Grades</a><a href="/settings">Settings</a></nav>
+  </footer>
+  <noscript><p style="padding:18px 28px;color:var(--muted)">This demo is a JavaScript app: the screens are drawn in the browser. Turn JavaScript on to use it. The footer links still work.</p></noscript>
 </div>
-<script src="i18n-data.js"></script>
-<script src="i18n.js"></script>
-<script src="kit.js"></script>
-<script src="app.js"></script>
+<script src="/i18n-data.js"></script>
+<script src="/i18n.js"></script>
+<script src="/kit.js?v=20261225a"></script>
+<script src="/app.js?v=20261225a"></script>
 </body>
 </html>

@@ -2,13 +2,31 @@
 
 ## Hosted demo
 Live at https://coursegate-two.vercel.app/ - no install.
-The hosted demo keeps its data in one shared database (Turso, reached over HTTPS), so a
-registration you make is written to the server and is still there when you come back,
-whichever serverless instance answers. It is stamped with a per-browser visitor id, so it
-stays yours: another visitor opening the same link does not see it.
-Nothing is charged and no place is reserved.
-Running it locally gives the desktop window and a real SQLite file in the project folder.
+The hosted demo keeps its data in one shared database (Turso, reached over HTTPS) and asks
+you to sign in, so the account is the same on any device: enrol on a laptop, open the site
+on a phone, and the course is there. Every row a visitor makes is stamped with their
+account, so one visitor never sees another's work. Nothing is charged and no place is
+reserved. Running it locally gives the desktop window and a real SQLite file in the project
+folder, with no sign-in: one person, one machine.
 Every name, record and grade in the demo is invented.
+
+### Signing in
+
+Three ways in, and the server decides who you are in all three:
+
+| Way in | What it is |
+|---|---|
+| **Open the student demo** | One click, no password. The server makes a private student account with its own copy of the demo record, so two visitors never share one. Set an email and a password later (Settings -> Keep this account) and it opens on any device. |
+| **Create an account** | An email and a password of at least 8 characters. The account keeps its own record, and signing in with the same email elsewhere shows the same courses, marks and timetable. |
+| **Registrar office (read-only)** | The fixed demo registrar, `registrar@coursegate.demo` / `RegistrarDemo2026`. It can open every registrar screen and change nothing: the server refuses every write from that account. |
+
+Settings -> **Reset my demo data** puts your own record back to the state a new account
+starts in. It touches nothing else, so it cannot disturb another visitor.
+
+Passwords are hashed with PBKDF2-HMAC-SHA256 (standard library, per-account salt) and the
+session cookie holds a random token that is looked up in the `sessions` table on every
+request, so a session can be ended on the server. Nothing in the page decides who is signed
+in.
 
 Python app for course registration: course catalog, enroll and drop with prerequisite and credit checks, GPA.
 

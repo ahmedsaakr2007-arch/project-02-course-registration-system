@@ -8,14 +8,36 @@ Each line carries a status: fixed in this build, disputed with the reason, or ou
 
 2. **The README had no screenshots** (change list 17.1). Fixed: four images with captions, the course catalog, a blocked registration with its reason, the student timetable, and the registrar course list filtered by department.
 
+## Fixed in this build (31 December 2026)
+
+1. **Identity is now an account, not a per-browser cookie.** A second device used to be a second
+   sandbox. There is now an `accounts` table, a `sessions` table, a sign-in screen (email and
+   password, or one click on the student demo), and the data tier is stamped with the signed-in
+   account's id. Register on one browser, sign in on another, and the record is the same. The
+   session cookie carries a random token that is looked up in the database on every request, so it
+   is valid on every serverless instance and can be ended on the server.
+
+2. **A fixed demo identity, a read-only registrar and a reset.** The demo student is one click and
+   creates a private account per visitor, so showing the demo cannot change what the next visitor
+   sees. The registrar demo has fixed credentials and is read-only: the server refuses every write
+   from it. Settings -> Reset my demo data restores the visitor's own record and nothing else.
+
+3. **Every write needs a signed-in account.** Before this build the JSON actions were open, so a
+   hand-made request could enrol, drop, grade or announce without any sign-in. Reads that are not
+   the demo's own catalogue now need a session too, a student can only act as their own student row,
+   and a student cannot call a registrar action.
+
+4. **The old visitor rows are gone.** Rows stamped with the retired per-browser id could never be
+   reached again, so the first start on the shared database deletes them once. The demo's own
+   fictional data is untouched.
+
 ## Open, known gaps
 
-- **Identity is a per-browser cookie, so a second device is a separate sandbox.** The Cloudflare build
-  keeps the Python app's model: a signed cookie names the visitor and every record is stamped with it.
-  An enrolment is written to D1 and survives a reload, but a student opening the site on a phone and a
-  laptop sees two different sandboxes. What it would take: a `users`/`sessions` table, a login flow
-  (password or emailed magic link), and the visitor id replaced by the signed-in student's id in the
-  tenancy filter. Not built, not sold around.
+- **The Cloudflare Pages copy (`cloudflare/`) still runs the old per-visitor build.** The Vercel app
+  is the one with accounts. Porting sign-in to the D1 functions is the next step if that address
+  stays in use.
+- **No email is sent.** Sign-up takes an email as the account name and does not verify it. A real
+  deployment would verify it and offer a password reset by email.
 
 ## Out of scope, with the reason
 

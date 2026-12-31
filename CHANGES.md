@@ -1,5 +1,48 @@
 # CourseGate: build notes
 
+## 31 December 2026 - sign-in, a fixed demo identity, and a closed set of write holes
+
+Repo: https://github.com/ahmedsaakr2007-arch/project-02-course-registration-system
+Built against: commit 29a5825 on main
+Live: https://coursegate-two.vercel.app
+
+### Why
+
+The hosted demo named each visitor with a signed cookie holding a random id, and every row it
+wrote carried that id. Two consequences: a student who opened the site on a phone and a laptop
+saw two different sandboxes, and every JSON write action was open to anyone. Both are fixed.
+
+### What changed
+
+- `logic/auth.py` (new): accounts, sessions, password hashing (PBKDF2-HMAC-SHA256, 120,000
+  iterations, per-account salt, standard library only), the fixed read-only demo registrar, and
+  each account's private copy of the demo record.
+- `data/schema.sql`: `accounts` and `sessions` tables for a fresh database.
+- `data/database.py`: `_upgrade_accounts()` creates those tables on an existing database, and runs
+  the one-time deletion of rows stamped with the retired per-browser id (guarded by a `meta` row,
+  and skipped on an empty file).
+- `api/index.py`: the session cookie (`cg_s`) carries a random token looked up in the database; the
+  data tier is handed `u<account id>` as the owner; `/api/auth/me|register|login|demo|claim|logout|reset`;
+  every write now needs a session, the read-only demo registrar is refused every write, a student
+  acts only as their own student row, registrar actions are staff-only, and sign-in attempts are
+  rate limited per IP.
+- `web/app.js`: the sign-in screen (email and password, create an account, one-click student demo,
+  read-only registrar), the session comes from `/api/auth/me` instead of `localStorage`, the account
+  card in Settings (keep this account on another device, reset my demo data, sign out), and the
+  registrar's write buttons become a "read-only demo" label when the account cannot write.
+- `web/index.html`: cache-busting version, and the footer says plainly that every course, student
+  and grade is made up and nothing is charged.
+
+### Verified
+
+Local run, two cookie jars: register on A, enrol, sign in on B with the same email - same student
+id, same course; reset on B keeps the student id and empties the current term; a guest demo gets a
+private copy and a second guest cannot see the first's course; the read-only registrar reads the
+registrar overview (200) and is refused a write (403); a student calling a registrar write is
+refused (403); dropping another student's enrolment is refused (403); an anonymous write is refused
+(401). `python app.py --check` builds 31 actions; `tests/test_console.py`, `tests/test_hub.py` and
+`tests/test_frozen.py` pass.
+
 Repo: https://github.com/ahmedsaakr2007-arch/project-02-course-registration-system
 Built against: commit b11238b on main, read-only clone, nothing pushed
 Change list: 00-02-booking-apps-034ae441.md, section 17, items 17.1 and 17.5

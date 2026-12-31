@@ -20,9 +20,12 @@
   function sid() { return me && me.student_id; }
   function isStaff() { return !!(me && me.role === 'staff'); }
   function ro() { return !!(me && me.readonly); }
-  /* The demo registrar can look and not change, so the write buttons become a label. */
-  function wbtn(label, kind, fn, icon) {
+  /* The demo registrar can look and not change, so a write button becomes a label:
+     one on the page header, and a quiet dash in a table row where the badge would
+     repeat itself on every line. */
+  function wbtn(label, kind, fn, icon, quiet) {
     if (!ro()) return K.btn(label, kind, fn, icon);
+    if (quiet) return h('span', {class: 'muted'}, '-');
     return h('span', {class: 'badge', title: 'The demo registrar account is read-only'}, 'Read-only demo');
   }
   function go(p) { history.pushState({}, '', '/' + String(p).replace(/^\/+/, '')); K.refresh(); }
@@ -420,7 +423,7 @@
         K.card('Classes per day', K.bars(r.by_day.slice().sort(function (a, b) { return DAYS.indexOf(a.label) - DAYS.indexOf(b.label); }).map(function (x) { return {label: x.label, value: x.value}; }))),
         K.card('Final grade distribution', K.bars(r.grades.map(function (x) { return {label: x.label, value: x.value}; })))));
       box.appendChild(h('div', {style: {height: '18px'}}));
-      box.appendChild(h('div', {class: 'grid cols-2'}, K.card('Full courses', r.full.length ? h('div', {class: 'list'}, r.full.map(function (c) { return h('div', {class: 'item'}, h('div', {class: 'grow'}, h('b', null, c.code), h('small', null, c.title)), K.badge(c.enrolled + '/' + c.capacity, 'bad'), K.badge(c.waiting + ' waiting', 'warn'), wbtn('Add seats', 'soft sm', function () { capacityModal(c); })); })) : h('p', {class: 'empty'}, 'No course is full')),
+      box.appendChild(h('div', {class: 'grid cols-2'}, K.card('Full courses', r.full.length ? h('div', {class: 'list'}, r.full.map(function (c) { return h('div', {class: 'item'}, h('div', {class: 'grow'}, h('b', null, c.code), h('small', null, c.title)), K.badge(c.enrolled + '/' + c.capacity, 'bad'), K.badge(c.waiting + ' waiting', 'warn'), wbtn('Add seats', 'soft sm', function () { capacityModal(c); }, null, true)); })) : h('p', {class: 'empty'}, 'No course is full')),
         K.card('Coursework this semester', h('div', {class: 'list'}, h('div', {class: 'item'}, h('b', {class: 'grow'}, 'Submissions'), h('span', null, r.work.submitted)), h('div', {class: 'item'}, h('b', {class: 'grow'}, 'Late'), h('span', null, r.work.late)), h('div', {class: 'item'}, h('b', {class: 'grow'}, 'Average score'), h('span', null, r.work.average + '%')), h('div', {class: 'item'}, h('b', {class: 'grow'}, 'Dropped courses'), h('span', null, r.dropped))))));
     });
   }
@@ -440,7 +443,7 @@
         K.clear(box);
         box.appendChild(K.card(null, K.table({cols: [{key: 'code', label: 'Code'}, {key: 'title', label: 'Title'}, {key: 'instructor', label: 'Instructor'}, {key: 'dept', label: 'Department'}, {key: 'credits', label: 'Credits'}, {key: 'level', label: 'Level'},
           {key: 'day', label: 'When', render: function (r) { return r.day + ' ' + r.time; }}, {key: 'seats', label: 'Seats', render: function (r) { return K.badge(r.seats, r.full ? 'bad' : 'ok'); }}, {key: 'waiting', label: 'Waiting'},
-          {key: 'x', label: '', noSort: true, render: function (r) { return h('div', {class: 'row'}, K.btn('Open', 'soft sm', function () { courseModal(r.code); }), wbtn('Seats', 'ghost sm', function () { capacityModal({code: r.code, capacity: r.capacity, enrolled: r.enrolled}); })); }}], rows: rows, pageSize: 10, search: true})));
+          {key: 'x', label: '', noSort: true, render: function (r) { return h('div', {class: 'row'}, K.btn('Open', 'soft sm', function () { courseModal(r.code); }), wbtn('Seats', 'ghost sm', function () { capacityModal({code: r.code, capacity: r.capacity, enrolled: r.enrolled}); }, null, true)); }}], rows: rows, pageSize: 10, search: true})));
       });
     }
     dp.addEventListener('change', draw); draw();
@@ -467,7 +470,7 @@
       K.clear(box);
       box.appendChild(K.card(null, K.table({cols: [{key: 'name', label: 'Student', render: function (r) { return h('div', {class: 'cell'}, K.avatar(r.name, 34), h('div', null, h('b', null, r.name), h('small', null, r.email))); }}, {key: 'year', label: 'Year'}, {key: 'major', label: 'Major'},
         {key: 'gpa', label: 'GPA', render: function (r) { return r.gpa ? r.gpa.toFixed(2) : '-'; }}, {key: 'advisor', label: 'Advisor'}, {key: 'hold', label: 'Hold', render: function (r) { return r.hold ? K.badge('On hold', 'bad') : K.badge('Clear', 'ok'); }},
-        {key: 'x', label: '', noSort: true, render: function (r) { return wbtn(r.hold ? 'Lift hold' : 'Place hold', 'soft sm', function () { holdModal(r); }); }}], rows: rows, pageSize: 10, search: true})));
+        {key: 'x', label: '', noSort: true, render: function (r) { return wbtn(r.hold ? 'Lift hold' : 'Place hold', 'soft sm', function () { holdModal(r); }, null, true); }}], rows: rows, pageSize: 10, search: true})));
     });
   }
   function holdModal(s) {

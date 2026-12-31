@@ -2,7 +2,6 @@
 (function () {
   'use strict';
   var h = K.h, A = K.api, $ = K.$;
-  var SKEY = 'up_session';
   var STUDENT_NAV = [['dashboard', 'home', 'Dashboard'], ['catalog', 'book', 'Courses'], ['calendar', 'calendar', 'Calendar'], ['grades', 'chart', 'Grades'],
     ['progress', 'scan', 'Progress'], ['assignments', 'file', 'Assignments'], ['notifications', 'bell', 'Notifications'], ['resources', 'list', 'Resources'], ['settings', 'cog', 'Settings']];
   var STAFF_NAV = [['office', 'home', 'Registrar office'], ['courses', 'book', 'Courses'], ['people', 'users', 'Students'], ['gradebook', 'file', 'Gradebook'],
@@ -12,16 +11,32 @@
   var GRADES = ['A', 'A-', 'B+', 'B', 'B-', 'C+', 'C', 'C-', 'D', 'F'];
   var state = {month: K.today().slice(0, 7), level: '', dept: '', q: '', tab: {}};
 
-  function session() { try { return JSON.parse(localStorage.getItem(SKEY) || 'null'); } catch (e) { return null; } }
-  function setSession(s) { if (s) localStorage.setItem(SKEY, JSON.stringify(s)); else localStorage.removeItem(SKEY); }
-  function sid() { var s = session(); return s && s.id; }
-  function isStaff() { var s = session(); return !!(s && s.role === 'staff'); }
+  /* Who is signed in comes from the server, never from this browser. The page asks
+     /api/auth/me on boot; the cookie it sends is a session the server looks up, so a
+     student who signs in on a phone sees the same record on a laptop, and clearing
+     storage cannot fake a sign-in. */
+  var me = null, demoRegistrar = null;
+  function session() { return me; }
+  function sid() { return me && me.student_id; }
+  function isStaff() { return !!(me && me.role === 'staff'); }
+  function ro() { return !!(me && me.readonly); }
+  /* The demo registrar can look and not change, so the write buttons become a label. */
+  function wbtn(label, kind, fn, icon) {
+    if (!ro()) return K.btn(label, kind, fn, icon);
+    return h('span', {class: 'badge', title: 'The demo registrar account is read-only'}, 'Read-only demo');
+  }
   function go(p) { history.pushState({}, '', '/' + String(p).replace(/^\/+/, '')); K.refresh(); }
   /* Every screen reads the server. The registration is a row in the shared
      database, so a reload, another instance or another tab all show the same
      thing, and nothing has to be folded in from this browser. */
   function load(path) { return A(path).catch(function (e) { K.fail(e); throw e; }); }
-  function post(path, body, ok) { return A(path, body).then(function (r) { if (ok) K.toast(ok); K.refresh(); refreshBadge(); return r; }).catch(K.fail); }
+  function post(path, body, ok) {
+    if (ro()) { K.toast('The demo registrar is read-only: it can look, not change.', 'error'); return Promise.reject(new Error('read-only')); }
+    return A(path, body).then(function (r) { if (ok) K.toast(ok); K.refresh(); refreshBadge(); return r; }).catch(K.fail);
+  }
+  function signOut() {
+    A('auth/logout', {}).then(function () { me = null; booted = false; history.pushState({}, '', '/'); showGate(); }).catch(K.fail);
+  }
   function title(t, sub, actions) { return h('div', {class: 'page-title'}, h('div', null, h('h2', null, t), sub ? h('p', null, sub) : null), actions ? h('div', {class: 'row'}, actions) : null); }
   function hue(code) { var n = 0; for (var i = 0; i < code.length; i++) n += code.charCodeAt(i) * (i + 3); return 'c' + (n % 8); }
   function fmtDate(iso) { return K.date(iso.slice(0, 10), {month: 'short', day: 'numeric'}); }
@@ -32,25 +47,57 @@
   }
 
   /* ------------------------------------------------------------ sign in */
+  /* Three ways in, and the server decides who you are in all of them:
+     - the demo student, one click, a private account of its own so two visitors
+       never share one record;
+     - an email and a password, which is the same account on any device;
+     - the demo registrar, fixed credentials, read-only. */
   function showGate() {
-    $('#portal').hidden = true; var g = $('#gate'); g.hidden = false; K.clear(g);
-    var id = K.input({type: 'text', placeholder: 'For example 3', inputmode: 'numeric', 'aria-label': 'Student ID'}), chips = h('div', {class: 'demo'});
-    function enter(s) { setSession(s); g.hidden = true; history.pushState({}, '', s.role === 'staff' ? '/office' : '/dashboard'); startPortal(); }
-    function signIn() {
-      var n = parseInt(id.value, 10); if (!n) { K.toast('Type your student ID', 'error'); return; }
-      A('student?id=' + n).then(function (s) { enter({role: 'student', id: s.id, name: s.name}); }).catch(function () { K.toast('No student with that ID', 'error'); });
+    $('#portal').hidden = true; var g = $('#gate'); g.hidden = false; K.clear(g); me = null;
+    var email = K.input({type: 'email', placeholder: 'you@example.com', 'aria-label': 'Email', autocomplete: 'username'});
+    var pass = K.input({type: 'password', placeholder: 'Your password', 'aria-label': 'Password', autocomplete: 'current-password'});
+    var note = h('p', {class: 'demo-note', hidden: true});
+    function enter(account) { me = account; g.hidden = true; history.pushState({}, '', isStaff() ? '/office' : '/dashboard'); startPortal(); }
+    function fail(e) { note.hidden = false; note.textContent = (e && e.message) ? e.message : 'Could not sign in'; }
+    function signIn() { A('auth/login', {email: email.value, password: pass.value}).then(enter).catch(fail); }
+    pass.addEventListener('keydown', function (e) { if (e.key === 'Enter') signIn(); });
+    function openDemo() { A('auth/demo', {}).then(enter).catch(fail); }
+    function openRegistrar() {
+      if (!demoRegistrar) { fail(new Error('Still loading. Try again in a second.')); return; }
+      A('auth/login', {email: demoRegistrar.email, password: demoRegistrar.password}).then(enter).catch(fail);
     }
-    id.addEventListener('keydown', function (e) { if (e.key === 'Enter') signIn(); });
-    A('students').then(function (all) {
-      all.slice(0, 6).forEach(function (s) { chips.appendChild(h('button', {type: 'button', onclick: function () { enter({role: 'student', id: s.id, name: s.name}); }}, s.name + ' (' + s.id + ')')); });
-    });
-    g.appendChild(h('section', {class: 'gate-left'}, h('div', null, h('div', {class: 'gate-badge'}, K.icon('cap', 84)), h('h1', null, 'Student Registration System'), h('p', null, 'Courses, grades, assignments and your timetable in one place.')),
-      h('div', {class: 'reg'}, h('span', null, 'Registrar staff?'), h('button', {class: 'btn', type: 'button', onclick: function () { enter({role: 'staff', name: 'Registrar office'}); }}, 'Open registrar office'),
-        h('small', {class: 'demo-note'}, 'Demonstration build with sample data.'))));
-    g.appendChild(h('section', {class: 'gate-right'}, h('div', {class: 'gate-tools'}, K.langPicker(), K.themeButton()), h('h2', null, 'Login Account'), h('p', {class: 'sub'}, 'Sign in to continue your progress'),
-      K.field('Student ID', id), h('button', {class: 'btn primary', type: 'button', onclick: signIn}, 'Sign in'),
-      h('div', null, h('p', {class: 'muted', style: {marginBottom: '8px'}}, 'Demo students'), chips,
-        h('p', {class: 'demo-note'}, 'This is a demonstration build with sample data. No real institution, enrolment or student records are involved.'))));
+    function createAccount() {
+      var name = K.input({type: 'text', placeholder: 'Your name'}), em = K.input({type: 'email', placeholder: 'you@example.com'}),
+        pw = K.input({type: 'password', placeholder: 'At least 8 characters'});
+      var m = K.modal('Create an account',
+        h('div', {class: 'stack'}, h('p', {class: 'muted'}, 'Your account keeps its own record. Sign in with the same email on another device and it is all there.'),
+          K.field('Your name', name), K.field('Email', em), K.field('Password', pw),
+          h('p', {class: 'demo-note'}, 'Use any email you can remember: nothing is sent to it and no real institution is involved.')),
+        [K.btn('Cancel', 'ghost', function () { m.close(); }),
+          K.btn('Create account', 'primary', function () {
+            A('auth/register', {name: name.value, email: em.value, password: pw.value})
+              .then(function (r) { m.close(); enter(r); }).catch(function (e) { K.fail(e); });
+          }, 'check')]);
+    }
+    g.appendChild(h('section', {class: 'gate-left'},
+      h('div', null, h('div', {class: 'gate-badge'}, K.icon('cap', 84)),
+        h('h1', null, 'Student Registration System'),
+        h('p', null, 'Courses, grades, assignments and your timetable in one place.')),
+      h('div', {class: 'reg'}, h('span', null, 'Just looking?'),
+        h('button', {class: 'btn', type: 'button', onclick: openDemo}, 'Open the student demo'),
+        h('button', {class: 'btn', type: 'button', onclick: openRegistrar}, 'Registrar office (read-only)'),
+        h('small', {class: 'demo-note'}, 'The demo student is your own private copy. The registrar demo can look, not change anything.'))));
+    g.appendChild(h('section', {class: 'gate-right'},
+      h('div', {class: 'gate-tools'}, K.langPicker(), K.themeButton()),
+      h('h2', null, 'Sign in'),
+      h('p', {class: 'sub'}, 'Your courses and grades follow your account, on any device.'),
+      K.field('Email', email), K.field('Password', pass),
+      h('button', {class: 'btn primary', type: 'button', onclick: signIn}, 'Sign in'),
+      h('div', {class: 'row', style: {gap: '10px', alignItems: 'center'}},
+        h('button', {class: 'btn soft', type: 'button', onclick: createAccount}, 'Create an account'),
+        h('button', {class: 'btn ghost', type: 'button', onclick: openDemo}, 'Try it first')),
+      note,
+      h('p', {class: 'demo-note'}, 'Demonstration build: every course, student and grade here is made up. Nothing is charged and no real university is involved.')));
   }
 
   /* -------------------------------------------------------------- portal */
@@ -77,13 +124,14 @@
     band.appendChild(h('button', {class: 'find', type: 'button', onclick: globalSearch}, K.icon('search', 16), h('span', null, 'Search courses, students, pages'), h('kbd', null, 'Ctrl K')));
     band.appendChild(K.langPicker()); band.appendChild(K.themeButton());
     if (!isStaff()) { var dot = h('i', {id: 'bell-dot', hidden: true}); band.appendChild(h('button', {class: 'icon-btn', 'aria-label': 'Notifications', onclick: function () { go('notifications'); }}, K.icon('bell', 20), dot)); }
-    band.appendChild(h('button', {class: 'icon-btn', 'aria-label': 'Sign out', title: 'Sign out', onclick: function () { setSession(null); history.pushState({}, '', '/'); showGate(); }}, K.icon('logout', 20)));
+    if (ro()) band.appendChild(h('span', {class: 'badge', title: 'The demo registrar cannot change anything'}, 'Read-only demo'));
+    band.appendChild(h('button', {class: 'icon-btn', 'aria-label': 'Sign out', title: 'Sign out', onclick: signOut}, K.icon('logout', 20)));
   }
   function buildProfile() {
     var p = $('#profile'); K.clear(p); var s = session();
-    var sub = h('small', null, isStaff() ? 'Registrar' : 'Student');
+    var sub = h('small', null, isStaff() ? (ro() ? 'Registrar - read-only demo' : 'Registrar') : (s.is_guest ? 'Demo student' : 'Student'));
     p.appendChild(h('div', {class: 'me'}, h('div', {class: 'av'}, K.avatar(s.name, 72), h('i')), h('b', null, s.name), sub));
-    if (!isStaff()) A('student?id=' + s.id).then(function (st) { sub.textContent = 'Year ' + st.year + ' - ' + st.major; }).catch(function () {});
+    if (!isStaff() && s.student_id) A('student?id=' + s.student_id).then(function (st) { sub.textContent = 'Year ' + st.year + ' - ' + st.major + (s.is_guest ? ' - demo' : ''); }).catch(function () {});
     var menu = h('nav', {class: 'menu', 'aria-label': 'Main'});
     (isStaff() ? STAFF_NAV : STUDENT_NAV).forEach(function (n) {
       menu.appendChild(h('a', {href: '/' + n[0], 'data-page': n[0]}, K.icon(n[1], 18), h('span', null, n[2]), n[0] === 'notifications' ? h('em', {id: 'nav-unread', hidden: true}, '0') : null));
@@ -372,7 +420,7 @@
         K.card('Classes per day', K.bars(r.by_day.slice().sort(function (a, b) { return DAYS.indexOf(a.label) - DAYS.indexOf(b.label); }).map(function (x) { return {label: x.label, value: x.value}; }))),
         K.card('Final grade distribution', K.bars(r.grades.map(function (x) { return {label: x.label, value: x.value}; })))));
       box.appendChild(h('div', {style: {height: '18px'}}));
-      box.appendChild(h('div', {class: 'grid cols-2'}, K.card('Full courses', r.full.length ? h('div', {class: 'list'}, r.full.map(function (c) { return h('div', {class: 'item'}, h('div', {class: 'grow'}, h('b', null, c.code), h('small', null, c.title)), K.badge(c.enrolled + '/' + c.capacity, 'bad'), K.badge(c.waiting + ' waiting', 'warn'), K.btn('Add seats', 'soft sm', function () { capacityModal(c); })); })) : h('p', {class: 'empty'}, 'No course is full')),
+      box.appendChild(h('div', {class: 'grid cols-2'}, K.card('Full courses', r.full.length ? h('div', {class: 'list'}, r.full.map(function (c) { return h('div', {class: 'item'}, h('div', {class: 'grow'}, h('b', null, c.code), h('small', null, c.title)), K.badge(c.enrolled + '/' + c.capacity, 'bad'), K.badge(c.waiting + ' waiting', 'warn'), wbtn('Add seats', 'soft sm', function () { capacityModal(c); })); })) : h('p', {class: 'empty'}, 'No course is full')),
         K.card('Coursework this semester', h('div', {class: 'list'}, h('div', {class: 'item'}, h('b', {class: 'grow'}, 'Submissions'), h('span', null, r.work.submitted)), h('div', {class: 'item'}, h('b', {class: 'grow'}, 'Late'), h('span', null, r.work.late)), h('div', {class: 'item'}, h('b', {class: 'grow'}, 'Average score'), h('span', null, r.work.average + '%')), h('div', {class: 'item'}, h('b', {class: 'grow'}, 'Dropped courses'), h('span', null, r.dropped))))));
     });
   }
@@ -383,7 +431,7 @@
   }
   function pageCourses(root) {
     var dp = K.select([['', 'All departments']], '');
-    root.appendChild(title('Courses', 'Catalog, seats and timetable of every course', [h('div', {style: {minWidth: '180px'}}, dp), K.btn('New course', 'primary', courseForm, 'plus'), K.btn('Export CSV', 'ghost', function () { exportCourses(); }, 'download')]));
+    root.appendChild(title('Courses', 'Catalog, seats and timetable of every course', [h('div', {style: {minWidth: '180px'}}, dp), wbtn('New course', 'primary', courseForm, 'plus'), K.btn('Export CSV', 'ghost', function () { exportCourses(); }, 'download')]));
     var box = h('div'); root.appendChild(box);
     load('departments').then(function (list) { list.forEach(function (d) { dp.appendChild(h('option', {value: d}, d)); }); });
     function draw() {
@@ -392,7 +440,7 @@
         K.clear(box);
         box.appendChild(K.card(null, K.table({cols: [{key: 'code', label: 'Code'}, {key: 'title', label: 'Title'}, {key: 'instructor', label: 'Instructor'}, {key: 'dept', label: 'Department'}, {key: 'credits', label: 'Credits'}, {key: 'level', label: 'Level'},
           {key: 'day', label: 'When', render: function (r) { return r.day + ' ' + r.time; }}, {key: 'seats', label: 'Seats', render: function (r) { return K.badge(r.seats, r.full ? 'bad' : 'ok'); }}, {key: 'waiting', label: 'Waiting'},
-          {key: 'x', label: '', noSort: true, render: function (r) { return h('div', {class: 'row'}, K.btn('Open', 'soft sm', function () { courseModal(r.code); }), K.btn('Seats', 'ghost sm', function () { capacityModal({code: r.code, capacity: r.capacity, enrolled: r.enrolled}); })); }}], rows: rows, pageSize: 10, search: true})));
+          {key: 'x', label: '', noSort: true, render: function (r) { return h('div', {class: 'row'}, K.btn('Open', 'soft sm', function () { courseModal(r.code); }), wbtn('Seats', 'ghost sm', function () { capacityModal({code: r.code, capacity: r.capacity, enrolled: r.enrolled}); })); }}], rows: rows, pageSize: 10, search: true})));
       });
     }
     dp.addEventListener('change', draw); draw();
@@ -413,13 +461,13 @@
     });
   }
   function pagePeople(root) {
-    root.appendChild(title('Students', 'Profiles, advisers and registration holds', [K.btn('New student', 'primary', studentForm, 'plus')]));
+    root.appendChild(title('Students', 'Profiles, advisers and registration holds', [wbtn('New student', 'primary', studentForm, 'plus')]));
     var box = h('div'); root.appendChild(box); K.loading(box);
     load('students').then(function (rows) {
       K.clear(box);
       box.appendChild(K.card(null, K.table({cols: [{key: 'name', label: 'Student', render: function (r) { return h('div', {class: 'cell'}, K.avatar(r.name, 34), h('div', null, h('b', null, r.name), h('small', null, r.email))); }}, {key: 'year', label: 'Year'}, {key: 'major', label: 'Major'},
         {key: 'gpa', label: 'GPA', render: function (r) { return r.gpa ? r.gpa.toFixed(2) : '-'; }}, {key: 'advisor', label: 'Advisor'}, {key: 'hold', label: 'Hold', render: function (r) { return r.hold ? K.badge('On hold', 'bad') : K.badge('Clear', 'ok'); }},
-        {key: 'x', label: '', noSort: true, render: function (r) { return K.btn(r.hold ? 'Lift hold' : 'Place hold', 'soft sm', function () { holdModal(r); }); }}], rows: rows, pageSize: 10, search: true})));
+        {key: 'x', label: '', noSort: true, render: function (r) { return wbtn(r.hold ? 'Lift hold' : 'Place hold', 'soft sm', function () { holdModal(r); }); }}], rows: rows, pageSize: 10, search: true})));
     });
   }
   function holdModal(s) {
@@ -448,12 +496,12 @@
       Promise.all([A('gradebook?code=' + sel.value), A('course?code=' + sel.value)]).then(function (res) {
         var rows = res[0], c = res[1]; K.clear(box);
         box.appendChild(K.card('Coursework', h('div', {class: 'stack'}, c.assignments.length ? h('div', {class: 'list'}, c.assignments.map(function (a) { return h('div', {class: 'item'}, h('div', {class: 'grow'}, h('b', null, a.title), h('small', null, a.kind + ' - ' + a.weight + '% - ' + a.max_points + ' points')), h('small', null, fmtDate(a.due_date))); })) : h('p', {class: 'empty'}, 'No work yet'),
-          h('div', null, K.btn('Add assignment', 'primary', function () { assignmentForm(c.code); }, 'plus')))));
+          h('div', null, wbtn('Add assignment', 'primary', function () { assignmentForm(c.code); }, 'plus')))));
         box.appendChild(h('div', {style: {height: '16px'}}));
         box.appendChild(K.card('Students (' + rows.length + ')', K.table({cols: [{key: 'name', label: 'Student'},
           {key: 'sc', label: 'Marks', noSort: true, render: function (r) { return h('div', {class: 'row', style: {gap: '6px'}}, c.assignments.map(function (a) { var sub = r.scores[a.id];
-            if (!sub) return K.badge('-'); return h('button', {class: 'chip', type: 'button', title: a.title, onclick: function () { scoreModal(a, r, sub); }}, sub.score === null ? 'grade' : String(sub.score)); })); }},
-          {key: 'grade', label: 'Final', render: function (r) { if (r.grade) return K.badge(r.grade, 'ok'); var gs = K.select([['', 'Set grade']].concat(GRADES.map(function (g) { return [g, g]; })), '');
+            if (!sub) return K.badge('-'); if (ro()) return h('span', {class: 'chip'}, sub.score === null ? '-' : String(sub.score)); return h('button', {class: 'chip', type: 'button', title: a.title, onclick: function () { scoreModal(a, r, sub); }}, sub.score === null ? 'grade' : String(sub.score)); })); }},
+          {key: 'grade', label: 'Final', render: function (r) { if (r.grade) return K.badge(r.grade, 'ok'); if (ro()) return K.badge('-'); var gs = K.select([['', 'Set grade']].concat(GRADES.map(function (g) { return [g, g]; })), '');
             gs.addEventListener('change', function () { if (gs.value) post('grade', {enrollment_id: r.enrollment_id, grade: gs.value}, 'Final grade saved'); }); return gs; }}], rows: rows, pageSize: 10, search: true})));
       });
     }
@@ -471,7 +519,7 @@
   function pageAnnounce(root) {
     root.appendChild(title('Announcements', 'A message that every student receives'));
     var t = K.input({type: 'text', placeholder: 'Title'}), b = h('textarea', {placeholder: 'Message', 'aria-label': 'Message'}), box = h('div');
-    root.appendChild(h('div', {class: 'grid cols-2'}, K.card('New announcement', h('div', {class: 'stack'}, K.field('Title', t), K.field('Message', b), h('div', null, K.btn('Send to all students', 'primary', function () {
+    root.appendChild(h('div', {class: 'grid cols-2'}, K.card('New announcement', h('div', {class: 'stack'}, K.field('Title', t), K.field('Message', b), h('div', null, wbtn('Send to all students', 'primary', function () {
       A('announce', {title: t.value, body: b.value}).then(function () { K.toast('Announcement sent'); K.refresh(); }).catch(K.fail); }, 'bell')))), K.card('Recent announcements', box)));
     load('registrar').then(function (r) { K.clear(box); box.appendChild(h('div', {class: 'list'}, r.announcements.length ? r.announcements.map(noteBox) : h('p', {class: 'empty'}, 'None yet'))); });
   }
@@ -484,9 +532,35 @@
     var rules = ['A full course has no free seat (R1)', 'The prerequisite must be passed first (R2)', 'At most 18 credit hours per semester (R3)', 'The same course cannot be taken twice in a term (R4)', 'Courses can be dropped until the end of week 2 (R5)',
       'Stay at 12 credit hours or more when you drop (R6)', 'Two courses cannot share a time slot (R7)', 'Capacity can never go below the enrolled count (R8)', 'A full course has a waiting list, the first student in line gets a freed seat (R9)',
       'Work is handed in once, after the due date it counts as late (R10)', 'Scores stay between 0 and the maximum (R11)', 'Announcements need a title (R12)', 'A registration hold blocks registering (R13)'];
-    root.appendChild(h('div', {class: 'grid cols-2'}, K.card('Appearance', h('div', {class: 'stack'}, K.field('Theme', sel), K.field('Language', K.langPicker()))),
+    root.appendChild(h('div', {class: 'grid cols-2'}, accountCard(), K.card('Appearance', h('div', {class: 'stack'}, K.field('Theme', sel), K.field('Language', K.langPicker()))),
       K.card('Shortcuts', h('div', {class: 'list'}, h('div', {class: 'item'}, h('kbd', null, 'Ctrl K'), h('span', null, 'Search courses and pages')), h('div', {class: 'item'}, h('kbd', null, 'Esc'), h('span', null, 'Close any window')))),
       K.card('Registration rules', h('ul', {class: 'muted'}, rules.map(function (t) { return h('li', null, t); })))));
+  }
+
+  /* The account, and the two things a visitor needs from it: carry it to another
+     device, and put the made-up data back the way they found it. */
+  function accountCard() {
+    var s = session();
+    var who = s.is_guest ? 'Demo student, private to this browser' : (s.email || 'Account');
+    var keep = s.is_guest ? K.btn('Keep this account on another device', 'primary', function () {
+      var em = K.input({type: 'email', placeholder: 'you@example.com'}), pw = K.input({type: 'password', placeholder: 'At least 8 characters'});
+      var m = K.modal('Keep this account',
+        h('div', {class: 'stack'}, h('p', {class: 'muted'}, 'Set an email and a password and this account, with everything you did in the demo, opens on any device.'),
+          K.field('Email', em), K.field('Password', pw)),
+        [K.btn('Cancel', 'ghost', function () { m.close(); }), K.btn('Save', 'primary', function () {
+          A('auth/claim', {email: em.value, password: pw.value}).then(function (r) { m.close(); me = r; K.toast('Account kept: sign in with that email anywhere'); K.refresh(); buildProfile(); }).catch(function (e) { K.fail(e); });
+        }, 'check')]);
+    }, 'user') : h('p', {class: 'muted'}, 'Signed in as ' + who + '. Sign in with the same email on another device and this record is there.');
+    return K.card('Account', h('div', {class: 'stack'},
+      h('div', {class: 'item'}, K.icon('user', 20), h('div', {class: 'grow'}, h('b', null, s.name), h('small', null, who))),
+      s.is_guest ? keep : null,
+      h('div', {class: 'row', style: {gap: '10px', flexWrap: 'wrap'}},
+        K.btn('Reset my demo data', 'soft', function () {
+          K.confirm('Reset the demo data?', 'Your own courses and marks go back to how they were when the account was made. Nothing else changes, and nobody else is affected.', 'Reset', function () {
+            A('auth/reset', {}).then(function (r) { me = r; K.toast('Demo data reset'); K.refresh(); }).catch(K.fail);
+          }, true);
+        }, 'scan'),
+        K.btn('Sign out', 'ghost', signOut, 'logout'))));
   }
 
   var PAGES = {dashboard: pageDashboard, catalog: pageCatalog, calendar: pageCalendar, grades: pageGrades, progress: pageProgress, assignments: pageAssignments, notifications: pageNotifications, resources: pageResources,
@@ -510,5 +584,8 @@
     e.preventDefault(); go(a.getAttribute('href').replace(/^\/+/, ''));
   });
   K.openPalette = function () {};
-  if (session()) startPortal(); else showGate();
+  A('auth/me').then(function (r) {
+    demoRegistrar = r.demo_registrar || null;
+    if (r.signed_in) { me = r; startPortal(); } else { showGate(); }
+  }).catch(function () { showGate(); });
 })();

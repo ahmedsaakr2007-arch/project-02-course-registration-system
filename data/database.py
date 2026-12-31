@@ -62,7 +62,7 @@ class Database:
         return self._conn
 
     def _upgrade(self) -> None:
-        """Give a database made by an older build the columns this one needs."""
+        """Give a database made by an older build the columns and tables this one needs."""
         cols = {r["name"] for r in self._conn.execute("PRAGMA table_info(courses)")}
         if cols and "dept" not in cols:
             self._conn.execute("ALTER TABLE courses ADD COLUMN dept TEXT NOT NULL DEFAULT ''")
@@ -71,6 +71,48 @@ class Database:
                 "UPDATE courses SET dept = COALESCE((SELECT dept FROM instructors "
                 "WHERE instructors.id = courses.instructor_id), '') WHERE trim(dept) = ''")
             self._conn.commit()
+        self._upgrade_accounts()
+
+    def _upgrade_accounts(self) -> None:
+        """Accounts and sessions, and the one-time cleanup of the old visitor sandboxes.
+
+        Before accounts, a row's owner was a random per-browser id. Those rows can never
+        be reached again (the cookie that named them is gone), so they are deleted once,
+        which is what a clean reset of the demo data means here. Rows with no owner are
+        the demo's own fictional data and are left alone.
+        """
+        self._conn.execute("CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, "
+                                                          "value TEXT NOT NULL DEFAULT '')")
+        self._conn.execute(
+            "CREATE TABLE IF NOT EXISTS accounts ("
+            " id INTEGER PRIMARY KEY AUTOINCREMENT,"
+            " email TEXT NOT NULL UNIQUE,"
+            " pass_hash TEXT NOT NULL DEFAULT '',"
+            " salt TEXT NOT NULL DEFAULT '',"
+            " name TEXT NOT NULL,"
+            " role TEXT NOT NULL DEFAULT 'student',"
+            " readonly INTEGER NOT NULL DEFAULT 0,"
+            " is_guest INTEGER NOT NULL DEFAULT 0,"
+            " created_at TEXT NOT NULL DEFAULT (datetime('now')))")
+        self._conn.execute(
+            "CREATE TABLE IF NOT EXISTS sessions ("
+            " token TEXT PRIMARY KEY,"
+            " account_id INTEGER NOT NULL,"
+            " created_at TEXT NOT NULL,"
+            " expires_at TEXT NOT NULL)")
+        self._conn.execute("CREATE INDEX IF NOT EXISTS idx_session_account ON sessions (account_id)")
+        # An empty file has no data to clean: the app seeds it later.
+        tables = {r["name"] for r in self._conn.execute("PRAGMA table_info(students)")}
+        done = None if not tables else self._conn.execute(
+            "SELECT value FROM meta WHERE key = 'accounts_v1'").fetchone()
+        if tables and done is None:
+            legacy = "SELECT id FROM students WHERE owner <> '' AND owner NOT LIKE 'u%'"
+            self._conn.execute("DELETE FROM enrollments WHERE owner <> '' AND owner NOT LIKE 'u%'")
+            for table in ("waitlist", "submissions", "notifications"):
+                self._conn.execute("DELETE FROM %s WHERE student_id IN (%s)" % (table, legacy))
+            self._conn.execute("DELETE FROM students WHERE owner <> '' AND owner NOT LIKE 'u%'")
+            self._conn.execute("INSERT OR IGNORE INTO meta (key, value) VALUES ('accounts_v1', datetime('now'))")
+        self._conn.commit()
 
     def close(self) -> None:
         if self._conn is not None:

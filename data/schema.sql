@@ -4,6 +4,8 @@
 
 PRAGMA foreign_keys = ON;
 
+DROP TABLE IF EXISTS sessions;
+DROP TABLE IF EXISTS accounts;
 DROP TABLE IF EXISTS resources;
 DROP TABLE IF EXISTS submissions;
 DROP TABLE IF EXISTS assignments;
@@ -145,3 +147,28 @@ CREATE TABLE resources (
 CREATE INDEX idx_assign_course ON assignments (course_code, semester);
 CREATE INDEX idx_notif_student ON notifications (student_id, is_read);
 CREATE INDEX idx_wait_course   ON waitlist (course_code, semester, joined_at);
+
+-- Accounts ---------------------------------------------------------------
+-- The hosted demo signs a visitor in, so the same account sees the same records
+-- on any device. A row's `owner` carries 'u<account id>' for rows the account
+-- created; '' stays the demo's own fictional data, the same for everyone.
+CREATE TABLE accounts (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    email      TEXT    NOT NULL UNIQUE,
+    pass_hash  TEXT    NOT NULL DEFAULT '',   -- PBKDF2-HMAC-SHA256, hex
+    salt       TEXT    NOT NULL DEFAULT '',   -- per account, hex
+    name       TEXT    NOT NULL,
+    role       TEXT    NOT NULL DEFAULT 'student',  -- student | staff
+    readonly   INTEGER NOT NULL DEFAULT 0,    -- 1 = the demo registrar: every write refused
+    is_guest   INTEGER NOT NULL DEFAULT 0,    -- 1 = no email or password yet
+    created_at TEXT    NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE sessions (
+    token      TEXT PRIMARY KEY,              -- sha256 of the cookie's token, never the token
+    account_id INTEGER NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+    created_at TEXT    NOT NULL,
+    expires_at TEXT    NOT NULL
+);
+
+CREATE INDEX idx_session_account ON sessions (account_id);
